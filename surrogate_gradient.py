@@ -26,6 +26,7 @@ class ATanSurrogate(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, x: torch.Tensor, alpha: float) -> torch.Tensor:
+        # I will update this later, so we can toggle the spiking behavior easier on and off
         ctx.save_for_backward(x)
         ctx.alpha = alpha
         return (x >= 0).float()
