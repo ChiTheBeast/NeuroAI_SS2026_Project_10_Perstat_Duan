@@ -31,12 +31,12 @@ def evaluate_model(model, test_loader, device):
         float: The final accuracy percentage.
     """
     model.eval()  # tells PyTorch model that we are in evaluation mode
-    correct = 0
-    total = 0
+    correct = 0  # init the score to keep track how many questions the model got right
+    total = 0  # init the score to keep track how many questions the model answered in total
 
     with torch.no_grad():
-        for inputs, labels in test_loader:
-            inputs, labels = inputs.to(device), labels.to(device)
+        for inputs, labels in test_loader:  # gives the data to the model in chunks
+            inputs, labels = inputs.to(device), labels.to(device)  # moves the data so Pytorch does not crash
 
             # Forward pass: SNNs must return time-aggregated predictions here
             outputs = model(inputs)
@@ -45,8 +45,8 @@ def evaluate_model(model, test_loader, device):
             _, predicted = outputs.max(1)
 
             total += labels.size(0)
-            correct += predicted.eq(labels).sum().item()
+            correct += predicted.eq(labels).sum().item()  # calculates how many predictions were correct
 
-    acc = 100. * correct / total
+    acc = 100. * correct / total  # this gives us the percentage of correct guesses
     return acc
 
