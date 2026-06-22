@@ -3,7 +3,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
+# needs to be looked into
 class LossFunctions(nn.Module):
     def __init__(self, alpha_im=1.0, beta_im=0.5):
         """
