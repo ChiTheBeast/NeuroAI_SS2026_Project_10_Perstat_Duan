@@ -1,34 +1,29 @@
 """
-Universal Network Evaluation Utility
-====================================
-This utility provides a standardized evaluation loop compatible with both
-Artificial Neural Networks (ANNs) and Spiking Neural Networks (SNNs).
-
-Compatible Datasets:
-    - Static Images (e.g., MNIST, CIFAR) -> Input shape: [Batch, Channels, H, W]
-    - Neuromorphic/Spike Trains (e.g., SHD, Randman, DVS) -> Input shape: [Batch, Time, Features]
-
-Requirements for Models:
-    - Standard ANNs: Must output raw logits of shape [Batch, Classes].
-    - SNNs (LIF): Must internally simulate over time steps and return an
-      aggregated output (e.g., total spike counts or final membrane potentials)
-      with shape [Batch, Classes].
+Universal Evaluation Utility for snnTorch & PyTorch
+===================================================
+This module provides a robust evaluation function that automatically handles
+different model outputs (tensors or snnTorch tuples) and aggregates time dimensions
+based on the research benchmark requirements.
 """
 
 import torch
 
 
-def evaluate_model(model, test_loader, device):
+def evaluate_model(model, test_loader, device, output_type='spiking', time_dim=0):
     """
-    Evaluates any compatible PyTorch ANN or SNN model.
+    Evaluates any PyTorch or snnTorch model dynamically.
 
     Args:
-        model (torch.nn.Module): The network model (ANN or SNN).
-        test_loader (torch.utils.data.DataLoader): Test dataset loader.
+        model (torch.nn.Module): The model to evaluate.
+        test_loader (DataLoader): The test dataset loader.
         device (torch.device): 'cuda' or 'cpu'.
-
-    Returns:
-        float: The final accuracy percentage.
+        output_type (str):
+            - 'spiking': For binary spiking outputs (sums spikes over time).
+            - 'linear': For non-spiking readouts (averages continuous voltage over time).
+            - 'static': For standard non-spiking ANNs (no time dimension).
+        time_dim (int): The dimension where time is located.
+                        Default 0 means [Time, Batch, Classes].
+                        Set to 1 if they used [Batch, Time, Classes].
     """
     model.eval()  # tells PyTorch model that we are in evaluation mode
     correct = 0  # init the score to keep track how many questions the model got right
@@ -38,9 +33,26 @@ def evaluate_model(model, test_loader, device):
         for inputs, labels in test_loader:  # gives the data to the model in chunks
             inputs, labels = inputs.to(device), labels.to(device)  # moves the data so Pytorch does not crash
 
-            # Forward pass: SNNs must return time-aggregated predictions here
-            outputs = model(inputs)
+            # 1. Run the model forward pass
+            raw_outputs = model(inputs)
 
+            # 2. Automatically handle snnTorch tuples (spk_rec, mem_rec)
+            # If they returned a tuple, we grab the first element (spikes or logits)
+            if isinstance(raw_outputs, tuple):
+                outputs = raw_outputs[0]
+            else:
+                outputs = raw_outputs
+
+            # 3. Dynamic Time Aggregation based on your Research Question
+            if outputs.dim() == 3:  # The model output contains a Time dimension
+                if output_type == 'spiking':
+                    # Research Variant A: Sum binary spikes over time
+                    outputs = outputs.sum(dim=time_dim)
+                elif output_type == 'linear':
+                    # Research Variant B: Average the accumulated continuous voltage over time
+                    outputs = outputs.mean(dim=time_dim)
+
+            # 4. Standard Accuracy Math (Now guaranteed to be [Batch, Classes])
             # Find the index of the highest score/spike count along class dimension
             _, predicted = outputs.max(1)
 
