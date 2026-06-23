@@ -133,7 +133,13 @@ def run_experiment(
     target_acc = CONVERGENCE_TARGETS[dataset_name]
     loss_fn    = LossFunctions(lambda_im=2.0, v_th=1.0)
 
-    results = {}
+    # Load existing results so multiple run_experiment calls accumulate rather than overwrite
+    out_path = os.path.join(save_dir, f"{dataset_name}_results.json")
+    if os.path.exists(out_path):
+        with open(out_path) as f:
+            results = json.load(f)
+    else:
+        results = {}
 
     for config in loss_configs:
         print(f"\n{'='*55}")
@@ -211,8 +217,7 @@ def run_experiment(
         }
         print(f"\n  Summary: {np.mean(peak_accs):.1f}% ± {np.std(peak_accs):.1f}%")
 
-    # Persist results
-    out_path = os.path.join(save_dir, f"{dataset_name}_results.json")
+    # Persist results (out_path defined above to allow pre-loading existing data)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
     print(f"\nResults saved to {out_path}")
