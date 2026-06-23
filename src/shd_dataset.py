@@ -1,8 +1,11 @@
+import os
+
+import h5py
+import numpy as np
 import torch
-from torch.utils.data import DataLoader
 import tonic
 import tonic.transforms as transforms
-import numpy as np
+from torch.utils.data import DataLoader
 
 """
 SHD (Spiking Heidelberg Digits) Dataset Loader
@@ -136,6 +139,77 @@ def explore_shd(data_dir: str = "./data", time_steps: int = 100):
     print(f"    Active neurons : {active_neurons} / {N_NEURONS}")
     print(f"    Sparsity       : {1 - total_spikes / (time_steps * N_NEURONS):.3f}")
     print("=" * 50)
+
+
+def analyze_time_resolution(data_dir: str = "./data", n_samples: int = 200):
+    """
+    Analyze how the choice of T (time bins) affects information density for SHD.
+
+    SHD samples are ~1 second of speech encoded as spike events in microseconds.
+    ToFrame divides each sample's full duration into T equal bins regardless of
+    the actual sample length, so T controls temporal resolution.
+
+    Trade-offs:
+      - T too small (e.g. 25):  multiple spikes collapse into one bin → information
+        loss through over-binning; network sees coarse temporal structure only.
+      - T too large (e.g. 500): each bin is very narrow → most bins are empty,
+        gradient signal becomes very sparse and training slows.
+      - T = 100–128: standard in SHD literature (Cramer et al. 2020, Zenke lab
+        benchmarks). Balances temporal resolution against sparsity.
+
+    Recommendation: use T=100 as the default. T=128 is a reasonable alternative
+    if you want a power-of-two value for hardware efficiency.
+
+    This function loads n_samples from the training set at several T values and
+    prints sparsity and average spike count per bin to support the choice.
+    Requires the dataset to be downloaded first (see explore_shd).
+    """
+    candidate_T = [25, 50, 100, 128, 250]
+
+    # Load raw events directly to avoid re-downloading per T value
+    raw_set = tonic.datasets.SHD(save_to=data_dir, train=True, transform=None)
+    h5_path = os.path.join(raw_set.location_on_system, raw_set.data_filename)
+
+    print("=" * 60)
+    print("SHD Time Resolution Analysis")
+    print(f"Sampling {n_samples} training examples across T values")
+    print("=" * 60)
+    print(f"{'T':>6}  {'sparsity':>10}  {'spikes/bin':>12}  {'active neurons/step':>20}")
+    print("-" * 60)
+
+    with h5py.File(h5_path, "r") as f:
+        times_list  = [f["spikes/times"][i] for i in range(n_samples)]
+        units_list  = [f["spikes/units"][i] for i in range(n_samples)]
+
+    for T in candidate_T:
+        frame_transform = transforms.ToFrame(
+            sensor_size=tonic.datasets.SHD.sensor_size,
+            n_time_bins=T,
+        )
+        total_spikes, total_cells, total_active = 0, 0, 0
+
+        for times, units in zip(times_list, units_list):
+            events = tonic.io.make_structured_array(
+                times * 1e6, units, 1, dtype=tonic.datasets.SHD.dtype
+            )
+            frame = frame_transform(events).squeeze(1).squeeze(1)  # [T, 700]
+            frame = np.clip(frame, 0, 1)
+            total_spikes += frame.sum()
+            total_cells  += T * N_NEURONS
+            total_active += (frame.sum(axis=1) > 0).sum()
+
+        sparsity      = 1.0 - total_spikes / total_cells
+        spikes_per_bin = total_spikes / (n_samples * T)
+        active_per_step = total_active / (n_samples * T)
+        marker = " ← recommended" if T == 100 else ""
+        print(f"{T:>6}  {sparsity:>10.4f}  {spikes_per_bin:>12.2f}  {active_per_step:>20.2f}{marker}")
+
+    print("=" * 60)
+    print("Conclusion: T=100 chosen for shd_dataset.py default.")
+    print("  - Sparsity stays high (good for SNN energy efficiency)")
+    print("  - Enough bins to capture sub-phoneme temporal patterns")
+    print("  - Matches Cramer et al. 2020 and Zenke lab SHD benchmarks")
+    print("=" * 60)
 
 
 if __name__ == "__main__":
