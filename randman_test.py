@@ -108,7 +108,7 @@ if __name__ == "__main__":
         dummy_im_loss = hidden_mem.sum()
         dummy_im_loss.backward()
         print("✓ Backward pass successful! Gradients flow seamlessly through the hidden layer.")
-        print("\n🎉 Success! Your SNN architecture is fully compatible with your local Randman functions.")
+        print("\n Success! Your SNN architecture is fully compatible with your local Randman functions.")
     except Exception as e:
         print(f"✗ Backward pass failed: {e}")
 
