@@ -59,7 +59,7 @@ class LossFunctions(nn.Module):
         l_im = self._compute_paper_im_loss(hidden_mems)
 
         # 3. Overall loss
-        return l_ce + (self.lambda_im * l_im)
+        return l_ce + (self.lambda_im * l_im) # look again if the calculation is correct
 
     # ---------------------------------------------------------
     # CONFIG 3: NON-SPIKING OUTPUT + WITHOUT IM LOSS
@@ -68,11 +68,16 @@ class LossFunctions(nn.Module):
         """Configuration 3: Non-Spiking + Without IM Loss => Standard PyTorch nn.CrossEntropyLoss()"""
         return self.ce_loss(logits, targets)
 
-    # ---------------------------------------------------------
-    # CONFIG 4: NON-SPIKING OUTPUT + WITH IM LOSS
-    # ---------------------------------------------------------
-    def non_spiking_im_loss(self, logits, targets):
-        """Configuration 4: Non-Spiking + With IM Loss"""
-        base_ce = self.non_spiking_standard_loss(logits, targets)
-        firing_prob = F.softmax(logits, dim=1)
-        return base_ce + self._compute_im_loss(firing_prob)
+    # # ---------------------------------------------------------
+    # # CONFIG 4: NON-SPIKING OUTPUT + WITH IM LOSS - this can only work on the hidden layer not on the output
+    # we can of course also add a spiking with only IM loss on the hidden layer to also compare these. But this maybe
+    # makes our scope too complicated
+    # # ---------------------------------------------------------
+    # def non_spiking_im_loss(self, logits, targets):
+    #     """Configuration 4: Non-Spiking + With IM Loss"""
+    #     base_ce = self.non_spiking_standard_loss(logits, targets)
+    #     firing_prob = F.softmax(logits, dim=1)
+    #     return base_ce + self._compute_im_loss(firing_prob)
+    #
+    #
+
