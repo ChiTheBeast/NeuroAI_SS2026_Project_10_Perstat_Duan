@@ -1,0 +1,82 @@
+import torch
+import numpy as np
+from torch.utils.data import Dataset, DataLoader
+from randman import Randman 
+from randman import make_classification_dataset
+
+class RandmanDataset(Dataset):
+    # def __init__(self, n_classes=10, n_samples=1000, dim=2, time_steps=100):
+    def __init__(self, n_classes=10, n_samples=1000, dim_manifold=2, dim_embedding=10, time_steps=50):   
+        """
+        Generates a Randman dataset and bins it into dense PyTorch tensors.
+        """
+        self.time_steps = time_steps
+        self.n_classes = n_classes
+        
+        print(f"Generating Randman dataset ({n_samples} samples, {n_classes} classes)...")
+        # # Initialize Randman manifold
+        # rm = Randman(n_classes=n_classes, dim=dim, alpha=2.0)
+        
+        # # Randman usually returns (X, y) where X contains spike times
+        # # Depending on the specific randman version, this generates the raw data
+        # X_raw, y_raw = rm.make_classification_dataset(n_samples)
+        
+
+        # 2. Randman's function expects samples *per class*, so we divide your total target
+        samples_per_class = n_samples // n_classes
+        
+        # 3. Use the standalone function to generate the raw data
+        X_raw, y_raw = make_classification_dataset(
+            nb_classes=n_classes,
+            nb_samples_per_class=samples_per_class,
+            alpha=2.0,
+            dim_manifold=dim_manifold,
+            dim_embedding_space=dim_embedding)
+
+        # Convert raw spikes to dense binary tensors: [Samples, Time_steps, Features]
+        # (You may need to adjust the feature dimension based on Randman's exact output shape)
+        self.features = X_raw.shape[-1]
+        self.X = self._bin_spikes(X_raw)
+        self.y = torch.tensor(y_raw, dtype=torch.long)
+
+    def _bin_spikes(self, X_raw):
+        """
+        Converts raw spike timings/analog values into a binary spike tensor.
+        Shape out: [Samples, Time_Steps, Features]
+        """
+        # Note: If randman already returns dense tensors, you can bypass this.
+        # This is a generic dense binner.
+        X_tensor = torch.tensor(X_raw, dtype=torch.float32)
+        
+        # If X_tensor lacks a time dimension, we expand it and simulate Poisson 
+        # or just repeat the input current. (Randman can output both depending on args)
+        if len(X_tensor.shape) == 2: 
+            # Expand to [Samples, Time_steps, Features]
+            X_tensor = X_tensor.unsqueeze(1).repeat(1, self.time_steps, 1)
+            
+        return X_tensor
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, idx):
+        return self.X[idx], self.y[idx]
+
+def get_randman_loaders(batch_size=32, time_steps=100):
+    dataset = RandmanDataset(time_steps=time_steps)
+    
+    # 80/20 Train/Test Split
+    train_size = int(0.8 * len(dataset))
+    test_size = len(dataset) - train_size
+    train_dataset, test_dataset = torch.utils.data.random_split(dataset, [train_size, test_size])
+    
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
+    
+    return train_loader, test_loader, dataset.features
+
+if __name__ == "__main__":
+    print("Testing Dataset Generation...")
+    ds = RandmanDataset(n_classes=2, n_samples=100)
+    print(f"Dataset created with {len(ds)} samples.")
+    print(f"Features shape: {ds.X.shape}")

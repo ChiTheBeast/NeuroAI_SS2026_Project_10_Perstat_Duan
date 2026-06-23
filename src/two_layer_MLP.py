@@ -1,20 +1,20 @@
 import torch
 import torch.nn as nn
-from src.lif_neuron import LIFNeuron
+from lif_neuron import LIFNeuron
 
 
 class TwoLayerSNN(nn.Module):
     def __init__(self, input_size, hidden_size, output_size, tau_decay=0.8, v_th=1.0, surrogate='superspike'):
         super(TwoLayerSNN, self).__init__()
         
-        # 1. Synaptic Layers (Linear Transformations)
+        # 1. Synaptic Layers (Linear Transformations) (input layer: fc1)
         self.fc1 = nn.Linear(input_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, output_size)
         
-        # 2. Spiking Layers
+        # 2. Spiking Layers (hiddeb layer lif1)
         self.lif1 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
         
-        # For the baseline "Spiking Output", this remains a LIF neuron. 
+        # For the baseline "Spiking Output", this remains a LIF neuron. (output layer: fc2, lif2)
         # For the "Non-Spiking Output" baseline, you would simply bypass this or use a standard LeakyReLU.
         self.lif2 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
 
@@ -36,11 +36,11 @@ class TwoLayerSNN(nn.Module):
         current2 = self.fc2(spikes1)
         spikes2, mem2 = self.lif2(current2, return_mem=True)
         
+        # We now return mem2 (for Model A) and mem1 (for Phase 2 IM-Loss)
         if return_hidden_mem:
-            # Return final spikes for Cross-Entropy, and hidden mem1 for IM-Loss
-            return spikes2, mem1 
+            return spikes2, mem2, mem1 
         
-        return spikes2
+        return spikes2, mem2
 
 # ==========================================
 # GPU Setup & Test Run for your RTX 4070 Ti
@@ -54,7 +54,7 @@ if __name__ == "__main__":
     TIME_STEPS = 100
     BATCH_SIZE = 32
     INPUT_FEATURES = 784  # e.g., flattened MNIST
-    HIDDEN_UNITS = 256
+    HIDDEN_UNITS = 256 
     OUTPUT_CLASSES = 10
 
     # Initialize Model and move to GPU
