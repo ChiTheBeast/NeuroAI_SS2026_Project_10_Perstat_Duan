@@ -3,8 +3,9 @@ import torch.nn as nn
 import torch.optim as optim
 from randman_dataset import get_randman_loaders # Your file from Step 2
 from two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
+from eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
 
-def train_baseline(experiment_mode="spiking_rate", epochs=10):
+def train_baseline(experiment_mode="spiking_rate", epochs=15):
     """
     experiment_mode options: 
       - "spiking_rate" (Model B)
@@ -12,6 +13,11 @@ def train_baseline(experiment_mode="spiking_rate", epochs=10):
       - "non_spiking_mean" (Model A.2)
     """
     print(f"\n--- Starting Training: {experiment_mode.upper()} ---")
+
+    # eval utality
+    print(f"\n{'='*40}")
+    print(f" STARTING EXPERIMENT: {experiment_mode.upper()}")
+    print(f"{'='*40}")
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
@@ -25,52 +31,99 @@ def train_baseline(experiment_mode="spiking_rate", epochs=10):
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-3)
     
+    # # 3. Training Loop
+    # for epoch in range(epochs):
+    #     model.train()
+    #     running_loss = 0.0
+    #     correct = 0
+    #     total = 0
+        
+    #     for x_batch, y_batch in train_loader:
+    #         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
+    #         x_batch = x_batch.transpose(0, 1) # [Time, Batch, Features]
+            
+    #         optimizer.zero_grad()
+            
+    #         # Forward pass
+    #         out_spikes, out_mem = model(x_batch)
+            
+    #         # --- APPLY THE CHOSEN LOSS FORMALISM ---
+    #         if experiment_mode == "spiking_rate":
+    #             # Average spikes over time: shape becomes [Batch, Classes]
+    #             network_output = torch.mean(out_spikes, dim=0) 
+                
+    #         elif experiment_mode == "non_spiking_max":
+    #             # Max membrane potential over time: shape becomes [Batch, Classes]
+    #             network_output, _ = torch.max(out_mem, dim=0)
+                
+    #         elif experiment_mode == "non_spiking_mean":
+    #             # Mean membrane potential over time: shape becomes [Batch, Classes]
+    #             network_output = torch.mean(out_mem, dim=0)
+                
+    #         else:
+    #             raise ValueError("Invalid experiment mode")
+            
+    #         # Calculate Loss & Backpropagate
+    #         loss = criterion(network_output, y_batch)
+    #         loss.backward()
+    #         optimizer.step()
+            
+    #         running_loss += loss.item()
+            
+    #         # Calculate Training Accuracy
+    #         _, predicted = network_output.max(1)
+    #         total += y_batch.size(0)
+    #         correct += predicted.eq(y_batch).sum().item()
+            
+    #     train_acc = 100. * correct / total
+    #     print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Acc: {train_acc:.2f}%")
+
+# Initialize the convergence tracker (aiming for 85% accuracy)
+    tracker = ConvergenceSpeedTracker(target_accuracy=85.0)
+    
+    # Determine the evaluation mode for your colleague's function
+    if experiment_mode == "spiking_rate":
+        eval_type = "spiking"
+    elif experiment_mode == "non_spiking_max":
+        eval_type = "linear_max"
+    elif experiment_mode == "non_spiking_mean":
+        eval_type = "linear_mean"
+
     # 3. Training Loop
     for epoch in range(epochs):
+        tracker.start_epoch() # Start the timer!
         model.train()
         running_loss = 0.0
-        correct = 0
-        total = 0
         
         for x_batch, y_batch in train_loader:
             x_batch, y_batch = x_batch.to(device), y_batch.to(device)
             x_batch = x_batch.transpose(0, 1) # [Time, Batch, Features]
             
             optimizer.zero_grad()
-            
-            # Forward pass
             out_spikes, out_mem = model(x_batch)
             
             # --- APPLY THE CHOSEN LOSS FORMALISM ---
             if experiment_mode == "spiking_rate":
-                # Average spikes over time: shape becomes [Batch, Classes]
                 network_output = torch.mean(out_spikes, dim=0) 
-                
             elif experiment_mode == "non_spiking_max":
-                # Max membrane potential over time: shape becomes [Batch, Classes]
                 network_output, _ = torch.max(out_mem, dim=0)
-                
             elif experiment_mode == "non_spiking_mean":
-                # Mean membrane potential over time: shape becomes [Batch, Classes]
                 network_output = torch.mean(out_mem, dim=0)
-                
             else:
                 raise ValueError("Invalid experiment mode")
             
-            # Calculate Loss & Backpropagate
             loss = criterion(network_output, y_batch)
             loss.backward()
             optimizer.step()
-            
             running_loss += loss.item()
             
-            # Calculate Training Accuracy
-            _, predicted = network_output.max(1)
-            total += y_batch.size(0)
-            correct += predicted.eq(y_batch).sum().item()
-            
-        train_acc = 100. * correct / total
-        print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Acc: {train_acc:.2f}%")
+        # --- Evaluate the Model ---
+        test_acc = evaluate_model(model, test_loader, device, output_type=eval_type, time_dim=0)
+        
+        # Stop the timer and log the accuracy!
+        tracker.end_epoch(epoch + 1, test_acc)
+        
+        print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
 
 if __name__ == "__main__":
     # Test all three baselines!
