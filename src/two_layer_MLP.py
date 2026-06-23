@@ -18,7 +18,8 @@ class TwoLayerSNN(nn.Module):
         # For the "Non-Spiking Output" baseline, you would simply bypass this or use a standard LeakyReLU.
         self.lif2 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
 
-    def forward(self, x, return_hidden_mem=False):
+
+    def forward(self, x, return_hidden_mem=False): # x: raw input dataset
         """
         x shape expected: [Time_steps, Batch_size, input_size]
         """
@@ -26,19 +27,19 @@ class TwoLayerSNN(nn.Module):
         # seamlessly handling our 3D [Time, Batch, Features] tensors.
         
         # --- Layer 1 (Hidden) ---
-        current1 = self.fc1(x) 
+        current1 = self.fc1(x) # The input data passes through the first set of synaptic weights. This generates a continuous electrical "current."
         
         # We extract the membrane potential (mem1) because the IM-Loss paper states
         # the loss is calculated on the intermediate layers, NOT the output layer.
-        spikes1, mem1 = self.lif1(current1, return_mem=True)
+        spikes1, mem1 = self.lif1(current1, return_mem=True) # This is your hidden layer of spiking neurons. It takes that continuous current and builds up a "membrane voltage" (mem1). Whenever that voltage hits a threshold, the neuron fires a discrete spike (spikes1). We save mem1 because the paper specifically states that the IM-Loss must be calculated using the hidden layer's voltage.
         
         # --- Layer 2 (Output) ---
-        current2 = self.fc2(spikes1)
-        spikes2, mem2 = self.lif2(current2, return_mem=True)
+        current2 = self.fc2(spikes1) # Those discrete 1s and 0s from the hidden layer now pass through the second set of synaptic weights, generating a new current.
+        spikes2, mem2 = self.lif2(current2, return_mem=True) # This is your final output layer. It takes the second current, builds up its own voltage (mem2), and fires final output spikes (spikes2).
         
         # We now return mem2 (for Model A) and mem1 (for Phase 2 IM-Loss)
         if return_hidden_mem:
-            return spikes2, mem2, mem1 
+            return spikes2, mem2, mem1 # We need spikes2 to calculate accuracy, mem2 for your non-spiking baselines, and mem1 for your upcoming IM-Loss.
         
         return spikes2, mem2
 
