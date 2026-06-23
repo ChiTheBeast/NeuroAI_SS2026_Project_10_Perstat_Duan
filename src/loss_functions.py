@@ -3,46 +3,63 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-# needs to be looked into
+
 class LossFunctions(nn.Module):
-    def __init__(self, alpha_im=1.0, beta_im=0.5):
+    def __init__(self, lambda_im=2.0, v_th=1.0):
         """
-        Unified container containing all specialized loss functions
-        required for the NeuroAI benchmark project.
+        Unified container containing all specialized loss functions.
+        Updated to exactly match the Information Maximization Loss from the paper.
+
+        Args:
+            lambda_im (float): Coefficient to balance CE loss and IM loss (Paper uses 2.0).
+            v_th (float): The spiking threshold of the LIF neurons.
         """
         super().__init__()
-        self.alpha_im = alpha_im
-        self.beta_im = beta_im
+        self.lambda_im = lambda_im
+        self.v_th = v_th
         self.ce_loss = nn.CrossEntropyLoss()
 
-    def _compute_im_loss(self, firing_probabilities):
-        """Calculates Shannon Entropy components for Information Maximization."""
-        eps = 1e-8
-        h_yx = -torch.sum(firing_probabilities * torch.log(firing_probabilities + eps), dim=1)
-        mean_h_yx = torch.mean(h_yx)
+    def _compute_paper_im_loss(self, hidden_mems):
+        """
+        Calculates the Information Maximization Loss according to Eq. 11:
+        L_IM = Sum( (U_bar - V_th)^2 ) / L
+        """
+        # Allow passing a single layer's membrane or a list of multiple layers
+        if not isinstance(hidden_mems, list):
+            hidden_mems = [hidden_mems]
 
-        global_p = torch.mean(firing_probabilities, dim=0)
-        h_y = -torch.sum(global_p * torch.log(global_p + eps))
+        im_loss = 0.0
+        for mem in hidden_mems:
+            # Calculate U_bar: the average membrane potential at all timesteps and batch samples
+            u_bar = mem.mean()
 
-        return - (self.alpha_im * h_y - self.beta_im * mean_h_yx) # is the calculation here correct compare to paper
+            # Calculate squared difference from threshold
+            im_loss += (u_bar - self.v_th) ** 2
+
+        # Divide by total number of layers (L)
+        return im_loss / len(hidden_mems)
 
     # ---------------------------------------------------------
     # CONFIG 1: SPIKING OUTPUT + WITHOUT IM LOSS
-    # --------------------------------------------------------
+    # ---------------------------------------------------------
     def spiking_standard_loss(self, out_spikes, targets):
-        """Configuration 1: Spiking + Without IM Loss"""
+        """Eq 12 without lambda: L_Total = L_CE"""
         spike_counts = torch.sum(out_spikes, dim=0)
         return self.ce_loss(spike_counts, targets)
 
     # ---------------------------------------------------------
     # CONFIG 2: SPIKING OUTPUT + WITH IM LOSS
     # ---------------------------------------------------------
-    def spiking_im_loss(self, out_spikes, targets):
-        """Configuration 2: Spiking + With IM Loss"""
-        base_ce = self.spiking_standard_loss(out_spikes, targets)
-        spike_counts = torch.sum(out_spikes, dim=0)
-        firing_prob = (spike_counts + 1e-4) / (spike_counts.sum(dim=1, keepdim=True) + 1e-3)
-        return base_ce + self._compute_im_loss(firing_prob)
+    def spiking_im_loss(self, out_spikes, hidden_mems, targets):
+        """Eq 12: L_Total = L_CE + lambda * L_IM"""
+        # 1. Base classification loss (L_CE)
+        l_ce = self.spiking_standard_loss(out_spikes, targets)
+
+        # 2. Information Maximization loss (L_IM)
+        l_im = self._compute_paper_im_loss(hidden_mems)
+
+        # 3. Overall loss
+        return l_ce + (self.lambda_im * l_im)
 
     # ---------------------------------------------------------
     # CONFIG 3: NON-SPIKING OUTPUT + WITHOUT IM LOSS
