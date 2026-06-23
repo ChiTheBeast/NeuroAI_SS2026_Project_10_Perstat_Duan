@@ -86,13 +86,13 @@ def _collate_fn(batch):
     """
     Stack (frame_array, label) pairs into (spike_tensor, label_tensor).
 
-    ToFrame returns a numpy array of shape [T, C, H, W] = [T, 1, 1, 700].
-    We squeeze it to [T, 700] and stack the batch into [T, B, 700]
-    before permuting to [T, B, 700] which is what LIFNeuron expects.
+    ToFrame returns a numpy array of shape [T, 1, 700] (polarity dim squeezed by tonic).
+    We squeeze dim 1 to get [T, 700] and stack the batch into [T, B, 700]
+    which is what LIFNeuron expects.
     """
     frames, labels = zip(*batch)
-    # Each frame: [T, 1, 1, 700] → squeeze → [T, 700]
-    frames = [torch.tensor(f, dtype=torch.float32).squeeze(1).squeeze(1) for f in frames]
+    # Each frame: [T, 1, 700] → squeeze(1) → [T, 700]
+    frames = [torch.tensor(f, dtype=torch.float32).squeeze(1) for f in frames]
     # Stack along a new batch dim → [B, T, 700] → permute → [T, B, 700]
     spikes = torch.stack(frames, dim=0).permute(1, 0, 2)
     # Clamp so each bin is binary (ToFrame can produce >1 if multiple spikes land in a bin)
@@ -127,7 +127,7 @@ def explore_shd(data_dir: str = "./data", time_steps: int = 100):
     print(f"  Events dtype   : {tonic.datasets.SHD.dtype}")
 
     sample_frame, sample_label = train_set[0]
-    sample_tensor = torch.tensor(sample_frame, dtype=torch.float32).squeeze(1).squeeze(1)
+    sample_tensor = torch.tensor(sample_frame, dtype=torch.float32).squeeze(1)
     total_spikes = sample_tensor.sum().item()
     active_neurons = (sample_tensor.sum(0) > 0).sum().item()
 
@@ -192,7 +192,7 @@ def analyze_time_resolution(data_dir: str = "./data", n_samples: int = 200):
             events = tonic.io.make_structured_array(
                 times * 1e6, units, 1, dtype=tonic.datasets.SHD.dtype
             )
-            frame = frame_transform(events).squeeze(1).squeeze(1)  # [T, 700]
+            frame = frame_transform(events).squeeze(1)  # [T, 1, 700] → [T, 700]
             frame = np.clip(frame, 0, 1)
             total_spikes += frame.sum()
             total_cells  += T * N_NEURONS
