@@ -4,7 +4,7 @@ from lif_neuron import LIFNeuron
 
 
 class TwoLayerSNN(nn.Module):
-    def __init__(self, input_size, hidden_size, output_size, tau_decay=0.8, v_th=1.0, surrogate='superspike'):
+    def __init__(self, input_size, hidden_size, output_size, tau_decay=0.8, v_th=1.0, surrogate='superspike'): # tau_decay: membran potential
         super(TwoLayerSNN, self).__init__()
         
         # 1. Synaptic Layers (Linear Transformations) (input layer: fc1)
@@ -70,9 +70,10 @@ if __name__ == "__main__":
 
     # Forward Pass
     print("Running forward pass...")
-    out_spikes, hidden_mem = model(dummy_input, return_hidden_mem=True)
+    out_spikes, out_mem, hidden_mem = model(dummy_input, return_hidden_mem=True)
 
     print(f"Output Spikes Shape: {out_spikes.shape} (Expected: [{TIME_STEPS}, {BATCH_SIZE}, {OUTPUT_CLASSES}])")
+    print(f"Output Mem Shape: {out_mem.shape} (Expected: [{TIME_STEPS}, {BATCH_SIZE}, {OUTPUT_CLASSES}])")
     print(f"Hidden Membrane Potential Shape: {hidden_mem.shape} (Expected: [{TIME_STEPS}, {BATCH_SIZE}, {HIDDEN_UNITS}])")
     print("Forward pass successful on GPU!")
 

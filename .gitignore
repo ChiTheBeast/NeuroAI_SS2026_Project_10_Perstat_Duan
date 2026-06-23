@@ -1,1 +1,43 @@
+# ==========================================
+# 1. IDEs and Text Editors
+# ==========================================
+.idea/
+.vscode/
 .vscode/settings.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+.DS_Store
+
+# ==========================================
+# 2. Python System & Cache Files
+# ==========================================
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ==========================================
+# 3. Machine Learning Data & Weights (CRITICAL!)
+# ==========================================
+# Keeps massive datasets and model checkpoints off GitLab
+data/
+datasets/
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.h5
+
+# ==========================================
+# 4. Virtual Environments & Local Configs
+# ==========================================
+venv/
+.venv/
+env/
+.env
