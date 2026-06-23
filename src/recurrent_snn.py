@@ -34,6 +34,9 @@ class RecurrentSNN(nn.Module):
                        than the MLP default of 0.8, matching SHD's ~1 s timescale.
         v_th:          Spiking threshold.
         surrogate:     Surrogate gradient method ('superspike' or 'atan').
+        output_type:   'spiking'     — output LIF active, returns [T, B, n_classes] spikes.
+                       'non_spiking' — output LIF bypassed, returns [B, n_classes] logits
+                                       (summed fc_out current over T).
     """
 
     def __init__(
@@ -44,65 +47,66 @@ class RecurrentSNN(nn.Module):
         tau_decay: float = 0.9,
         v_th: float = 1.0,
         surrogate: str = "superspike",
+        output_type: str = "spiking",
     ):
         super().__init__()
 
         self.hidden_size = hidden_size
         self.tau_decay = tau_decay
         self.v_th = v_th
+        self.output_type = output_type
 
-        # Feedforward: input → hidden
         self.fc_in = nn.Linear(input_size, hidden_size)
-        # Recurrent: hidden → hidden (previous spikes feed back in)
         self.fc_rec = nn.Linear(hidden_size, hidden_size, bias=False)
-        # Readout: hidden spikes → output
         self.fc_out = nn.Linear(hidden_size, n_classes)
-
         self.spike_fn = SpikingActivation(method=surrogate, alpha=10.0)
 
     def forward(self, x: torch.Tensor, return_hidden_mem: bool = False):
         """
         Args:
-            x:                [T, B, input_size] binary spike tensor from SHD loader.
-            return_hidden_mem: If True, also return hidden membrane history for IM-Loss.
+            x:                 [T, B, input_size] binary spike tensor.
+            return_hidden_mem: if True, also return hidden membrane for IM-Loss.
 
         Returns:
-            out_spikes:   [T, B, n_classes]
-            hidden_mem:   [T, B, hidden_size]  (only when return_hidden_mem=True)
+            spiking:     out [T, B, n_classes],  hidden_mem [T, B, hidden_size]
+            non_spiking: out [B, n_classes],      hidden_mem [T, B, hidden_size]
         """
         T, B, _ = x.shape
 
-        # Initialise states to zero
         mem_h = torch.zeros(B, self.hidden_size, device=x.device)
-        s_h = torch.zeros(B, self.hidden_size, device=x.device)
+        s_h   = torch.zeros(B, self.hidden_size, device=x.device)
         mem_o = torch.zeros(B, self.fc_out.out_features, device=x.device)
-        s_o = torch.zeros(B, self.fc_out.out_features, device=x.device)
+        s_o   = torch.zeros(B, self.fc_out.out_features, device=x.device)
 
-        out_spikes = []
+        out_list    = []
         hidden_mems = []
+        logit_accum = torch.zeros(B, self.fc_out.out_features, device=x.device)
 
         for t in range(T):
-            # Hidden LIF step with recurrent input
-            # I_h(t) = W_in * x(t) + W_rec * s_h(t-1)
-            i_h = self.fc_in(x[t]) + self.fc_rec(s_h)
+            i_h   = self.fc_in(x[t]) + self.fc_rec(s_h)
             mem_h = self.tau_decay * mem_h * (1.0 - s_h) + i_h
-            s_h = self.spike_fn(mem_h, self.v_th)
+            s_h   = self.spike_fn(mem_h, self.v_th)
 
-            # Output LIF step (feedforward only)
             i_o = self.fc_out(s_h)
-            mem_o = self.tau_decay * mem_o * (1.0 - s_o) + i_o
-            s_o = self.spike_fn(mem_o, self.v_th)
 
-            out_spikes.append(s_o)
+            if self.output_type == "spiking":
+                mem_o = self.tau_decay * mem_o * (1.0 - s_o) + i_o
+                s_o   = self.spike_fn(mem_o, self.v_th)
+                out_list.append(s_o)
+            else:
+                logit_accum = logit_accum + i_o
+
             if return_hidden_mem:
                 hidden_mems.append(mem_h.clone())
 
-        out_spikes = torch.stack(out_spikes, dim=0)   # [T, B, n_classes]
+        if self.output_type == "spiking":
+            out = torch.stack(out_list, dim=0)   # [T, B, n_classes]
+        else:
+            out = logit_accum                    # [B, n_classes]
 
         if return_hidden_mem:
-            return out_spikes, torch.stack(hidden_mems, dim=0)  # [T, B, hidden_size]
-
-        return out_spikes
+            return out, torch.stack(hidden_mems, dim=0)
+        return out
 
 
 if __name__ == "__main__":
