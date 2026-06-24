@@ -1,7 +1,7 @@
 import torch
 import numpy as np
 from torch.utils.data import Dataset, DataLoader
-from randman import Randman 
+# from randman import Randman 
 from randman import make_classification_dataset
 
 class RandmanDataset(Dataset):
@@ -65,6 +65,7 @@ class RandmanDataset(Dataset):
 def get_randman_loaders(batch_size=32, time_steps=100):
     dataset = RandmanDataset(time_steps=time_steps)
     
+    #FIXME do 80 10 10 split for training validation and benchmark
     # 80/20 Train/Test Split
     train_size = int(0.8 * len(dataset))
     test_size = len(dataset) - train_size
