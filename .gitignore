@@ -3,6 +3,7 @@
 # ==========================================
 .idea/
 .vscode/
+.vscode/settings.json
 *.suo
 *.ntvs*
 *.njsproj
@@ -14,6 +15,7 @@
 # 2. Python System & Cache Files
 # ==========================================
 __pycache__/
+**/__pycache__/
 *.pyc
 *.pyo
 *.pyd
