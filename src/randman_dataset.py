@@ -33,6 +33,13 @@ class RandmanDataset(Dataset):
             dim_manifold=dim_manifold,
             dim_embedding_space=dim_embedding)
 
+        # --- DATA STANDARDIZATION LOGIC ---
+        # Normalize the manifolds to a [0, 1] scale using Min-Max scaling
+        X_min = X_raw.min(axis=0)
+        X_max = X_raw.max(axis=0)
+        # Adding 1e-7 prevents division by zero if a dimension is perfectly flat
+        X_raw = (X_raw - X_min) / (X_max - X_min + 1e-7)
+
         # Convert raw spikes to dense binary tensors: [Samples, Time_steps, Features]
         # (You may need to adjust the feature dimension based on Randman's exact output shape)
         self.features = X_raw.shape[-1]
