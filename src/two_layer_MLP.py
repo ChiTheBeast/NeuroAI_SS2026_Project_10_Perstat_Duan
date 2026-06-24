@@ -18,7 +18,14 @@ class TwoLayerSNN(nn.Module):
         # For the "Non-Spiking Output" baseline, you would simply bypass this or use a standard LeakyReLU.
         self.lif2 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
 
+    """
+        parameter explaination:
 
+        1. Output Spikes: spikes2
+        2. Hidden Layer Spikes: spikes1
+        3. Output Membrane Potential: mem2
+        4. Hidden Membrane Potential mem1
+    """
     def forward(self, x, return_hidden_mem=False): # x: raw input dataset
         """
         x shape expected: [Time_steps, Batch_size, input_size]
