@@ -78,52 +78,87 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     #     train_acc = 100. * correct / total
     #     print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Acc: {train_acc:.2f}%")
 
-# Initialize the convergence tracker (aiming for 85% accuracy)
+    # Initialize the convergence tracker (aiming for 85% accuracy)
     tracker = ConvergenceSpeedTracker(target_accuracy=85.0)
-    
-    # Determine the evaluation mode for your colleague's function
-    if experiment_mode == "spiking_rate":
-        eval_type = "spiking"
-    # elif experiment_mode == "non_spiking_max":
-    #     eval_type = "linear_max"
-    elif experiment_mode == "non_spiking_mean":
-        eval_type = "linear_mean"
 
-    # 3. Training Loop
+    # Map the experiment mode to the correct flags
+    is_spiking = True if experiment_mode == "spiking_rate" else False
+    eval_type = "spiking" if experiment_mode == "spiking_rate" else "linear_mean"
+    
+    # # Determine the evaluation mode for your colleague's function
+    # if experiment_mode == "spiking_rate":
+    #     eval_type = "spiking"
+    # # elif experiment_mode == "non_spiking_max":
+    # #     eval_type = "linear_max"
+    # elif experiment_mode == "non_spiking_mean":
+    #     eval_type = "linear_mean"
+
+    # # 3. Training Loop
+    # for epoch in range(epochs):
+    #     tracker.start_epoch() # Start the timer!
+    #     model.train()
+    #     running_loss = 0.0
+        
+    #     for x_batch, y_batch in train_loader:
+    #         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
+    #         x_batch = x_batch.transpose(0, 1) # [Time, Batch, Features]
+            
+    #         optimizer.zero_grad()
+    #         out_spikes, out_mem = model(x_batch)
+            
+    #         # --- APPLY THE CHOSEN LOSS FORMALISM ---
+    #         if experiment_mode == "spiking_rate":
+    #             network_output = torch.mean(out_spikes, dim=0) 
+    #         elif experiment_mode == "non_spiking_max":
+    #             network_output, _ = torch.max(out_mem, dim=0)
+    #         elif experiment_mode == "non_spiking_mean":
+    #             network_output = torch.mean(out_mem, dim=0)
+    #         else:
+    #             raise ValueError("Invalid experiment mode")
+            
+    #         loss = criterion(network_output, y_batch)
+    #         loss.backward()
+    #         optimizer.step()
+    #         running_loss += loss.item()
+
     for epoch in range(epochs):
-        tracker.start_epoch() # Start the timer!
+        tracker.start_epoch()
         model.train()
         running_loss = 0.0
         
         for x_batch, y_batch in train_loader:
             x_batch, y_batch = x_batch.to(device), y_batch.to(device)
-            x_batch = x_batch.transpose(0, 1) # [Time, Batch, Features]
+            x_batch = x_batch.transpose(0, 1) 
             
             optimizer.zero_grad()
-            out_spikes, out_mem = model(x_batch)
             
-            # --- APPLY THE CHOSEN LOSS FORMALISM ---
+            # Pass our dynamic flag to the network
+            out_spikes, out_mem, _ = model(x_batch, spiking_output=is_spiking)
+            
             if experiment_mode == "spiking_rate":
-                network_output = torch.mean(out_spikes, dim=0) 
-            elif experiment_mode == "non_spiking_max":
-                network_output, _ = torch.max(out_mem, dim=0)
+                # THE FIX: Use .sum() instead of .mean() for strong gradients!
+                network_output = out_spikes.sum(dim=0) 
             elif experiment_mode == "non_spiking_mean":
-                network_output = torch.mean(out_mem, dim=0)
-            else:
-                raise ValueError("Invalid experiment mode")
+                network_output = out_mem.mean(dim=0)
             
             loss = criterion(network_output, y_batch)
             loss.backward()
             optimizer.step()
             running_loss += loss.item()
             
-        # --- Evaluate the Model ---
+        # --- Evaluate the Model --- 
+        # test against the Test Loader for the baseline
         test_acc = evaluate_model(model, test_loader, device, output_type=eval_type, time_dim=0)
         
         # Stop the timer and log the accuracy!
         tracker.end_epoch(epoch + 1, test_acc)
         
-        print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
+        # print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
+        print(f"Epoch [{epoch+1:02d}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
+
+    print(f"\n[BENCHMARK REPORT: {experiment_mode.upper()}]")
+    for key, value in tracker.get_benchmark_report().items():
+        print(f"  - {key}: {value}")
 
 if __name__ == "__main__":
     # Test all three baselines!
