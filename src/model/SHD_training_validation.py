@@ -61,12 +61,16 @@ def train_model(
             # Note: Ensure your 'model.forward' or 'run_snn' clears
             # the 'syn' and 'mem' buffers at the start of every call.
 
-            # Forward Pass
-            output, recs = model(spikes)
-            _, spks = recs  # Extract spikes for regularization
+            # Forward Pass: Request metrics for multi-layer spike extraction
+            output, mems, hidden_spikes = model(spikes, return_metrics=True)
 
-            # Calculate Spike Rate (Hidden Layer Activity)
-            spike_rate = torch.mean(spks.float())
+            # --- Multi-Layer Spike Aggregation ---
+            # Concatenate spikes from all layers [T, B, Total_Hidden_Neurons]
+            # to handle 1, 2, or 3+ hidden layers dynamically
+            all_spikes = torch.cat(hidden_spikes, dim=2)
+
+            # Calculate Spike Rate (Average activity across all layers)
+            spike_rate = torch.mean(all_spikes.float())
             spike_rate_epoch += spike_rate.item()
 
             # Loss Calculation
@@ -76,8 +80,9 @@ def train_model(
             ce_loss = criterion(output_summed, labels)
 
             # IM Loss / Regularization (L1 + L2)
-            reg_loss = 2e-6 * torch.sum(spks)
-            reg_loss += 2e-6 * torch.mean(torch.sum(torch.sum(spks, dim=0), dim=0) ** 2)
+            # Applied globally across all hidden layers to prevent silent neurons
+            reg_loss = 2e-6 * torch.sum(all_spikes)
+            reg_loss += 2e-6 * torch.mean(torch.sum(torch.sum(all_spikes, dim=0), dim=0) ** 2)
 
             total_loss = ce_loss + reg_loss
 
@@ -140,4 +145,3 @@ def train_model(
 
     print(f"Benchmark Report Saved. Final Test Accuracy: {test_acc:.2f}%")
     return history, report, best_val_acc
-
