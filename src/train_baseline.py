@@ -12,7 +12,7 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
       - "non_spiking_max" (Model A.1)
       - "non_spiking_mean" (Model A.2)
     """
-    print(f"\n--- Starting Training: {experiment_mode.upper()} ---")
+    # print(f"\n--- Starting Training: {experiment_mode.upper()} ---")
 
     # eval utality
     print(f"\n{'='*40}")
@@ -84,8 +84,8 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     # Determine the evaluation mode for your colleague's function
     if experiment_mode == "spiking_rate":
         eval_type = "spiking"
-    elif experiment_mode == "non_spiking_max":
-        eval_type = "linear_max"
+    # elif experiment_mode == "non_spiking_max":
+    #     eval_type = "linear_max"
     elif experiment_mode == "non_spiking_mean":
         eval_type = "linear_mean"
 
@@ -127,6 +127,6 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
 
 if __name__ == "__main__":
     # Test all three baselines!
-    train_baseline(experiment_mode="non_spiking_max")
+    # train_baseline(experiment_mode="non_spiking_max")
     train_baseline(experiment_mode="non_spiking_mean")
     train_baseline(experiment_mode="spiking_rate")
