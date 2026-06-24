@@ -29,7 +29,7 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     # 2. Initialize Model & Optimizer
     model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device)
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=1e-3)
+    optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.
     
     # # 3. Training Loop
     # for epoch in range(epochs):
