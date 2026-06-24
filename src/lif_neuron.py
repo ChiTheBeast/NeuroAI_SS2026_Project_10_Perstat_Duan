@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from src.surrogate_gradient import SpikingActivation
+from surrogate_gradient import SpikingActivation
 import matplotlib.pyplot as plt  # only needed for the LIF behavior test
 
 
@@ -51,6 +51,44 @@ class LIFNeuron(nn.Module):
             return spikes_stacked, torch.stack(mem_outputs, dim=0)
 
         return spikes_stacked
+    
+    # """
+    # Leaky Integrate and Fire neuron.
+    # Configured with a SOFT RESET to preserve gradient flow for intermediate voltages.
+    # """
+    # def __init__(self, tau_decay=0.8, v_th=1.0, surrogate_method='superspike', alpha=10.0):
+    #     super(LIFNeuron, self).__init__()
+    #     self.tau_decay = tau_decay
+    #     self.v_th = v_th
+    #     self.spike_func = SpikingActivation(method=surrogate_method, alpha=alpha)
+
+    # def forward(self, input_current, return_mem=False):
+    #     time_steps = input_current.size(0)
+
+    #     mem = torch.zeros_like(input_current[0])
+    #     spikes = torch.zeros_like(input_current[0])
+
+    #     spike_outputs = []
+    #     mem_outputs = []
+
+    #     for t in range(time_steps):
+    #         # --- SOFT RESET LOGIC ---
+    #         # Instead of multiplying by 0, we subtract the threshold if it spiked.
+    #         mem = (self.tau_decay * mem) + input_current[t] - (spikes * self.v_th)
+
+    #         # Calculate spikes using surrogate gradient
+    #         spikes = self.spike_func(mem, self.v_th)
+
+    #         spike_outputs.append(spikes)
+    #         if return_mem:
+    #             mem_outputs.append(mem.clone())
+
+    #     spikes_stacked = torch.stack(spike_outputs, dim=0)
+
+    #     if return_mem:
+    #         return spikes_stacked, torch.stack(mem_outputs, dim=0)
+
+    #     return spikes_stacked
 
 
 # uncomment this part if u want to test the behavior of LIF
