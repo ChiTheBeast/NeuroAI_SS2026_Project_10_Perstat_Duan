@@ -69,22 +69,39 @@ class RandmanDataset(Dataset):
     def __getitem__(self, idx):
         return self.X[idx], self.y[idx]
 
-def get_randman_loaders(batch_size=32, time_steps=100):
+def get_randman_loaders(batch_size=32, time_steps=50): # timestep 100 or 50? seems the acc of 100 is better than 50.
     dataset = RandmanDataset(time_steps=time_steps)
     
     #FIXME do 80 10 10 split for training validation and benchmark
-    # 80/20 Train/Test Split
-    train_size = int(0.8 * len(dataset))
-    test_size = len(dataset) - train_size
-    train_dataset, test_dataset = torch.utils.data.random_split(dataset, [train_size, test_size])
+    # # 80/20 Train/Test Split
+    # train_size = int(0.8 * len(dataset))
+    # test_size = len(dataset) - train_size
+    # train_dataset, test_dataset = torch.utils.data.random_split(dataset, [train_size, test_size])
     
+    # train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True)
+    # test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
+    
+    # return train_loader, test_loader, dataset.features
+
+    # --- 80/10/10 SPLIT LOGIC ---
+    total_size = len(dataset)
+    train_size = int(0.8 * total_size)
+    val_size = int(0.1 * total_size)
+    test_size = total_size - train_size - val_size 
+    
+    train_dataset, val_dataset, test_dataset = torch.utils.data.random_split(
+        dataset, [train_size, val_size, test_size]
+    )
+    
+    # Note: We now return 3 loaders!
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
     
-    return train_loader, test_loader, dataset.features
+    return train_loader, val_loader, test_loader, dataset.features
 
-if __name__ == "__main__":
-    print("Testing Dataset Generation...")
-    ds = RandmanDataset(n_classes=2, n_samples=100)
-    print(f"Dataset created with {len(ds)} samples.")
-    print(f"Features shape: {ds.X.shape}")
+# if __name__ == "__main__":
+#     print("Testing Dataset Generation...")
+#     ds = RandmanDataset(n_classes=2, n_samples=100)
+#     print(f"Dataset created with {len(ds)} samples.")
+#     print(f"Features shape: {ds.X.shape}")
