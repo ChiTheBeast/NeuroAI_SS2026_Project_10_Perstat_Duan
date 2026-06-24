@@ -107,6 +107,7 @@ class NetworkDiagnostics:
 
         return {
             "firing_rate": firing_rate,
+            "raw_spike_count": self.total_spikes,
             "mem_mean": mem_mean,
             "mem_variance": mem_variance,
             "total_syn_ops": total_syn_ops,
