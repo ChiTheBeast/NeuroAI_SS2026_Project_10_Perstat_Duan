@@ -24,7 +24,7 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     # 1. Load Data
     BATCH_SIZE = 64
     TIME_STEPS = 50 # Reduced slightly for faster baseline testing
-    train_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
+    train_loader, val_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
     
     # 2. Initialize Model & Optimizer
     model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device)
