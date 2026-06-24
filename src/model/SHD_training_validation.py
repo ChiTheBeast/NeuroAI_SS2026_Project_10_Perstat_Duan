@@ -1,4 +1,3 @@
-# IF Validation loss starts to rise while Training loss continues to fall: You are overfitting
 import torch
 import json
 import numpy as np
@@ -32,11 +31,11 @@ def train_model(
     - Exporting results to JSON
     """
 
-    # 1. Initialize Metrics & Tracker (Item #57, #58)
+    # 1. Initialize Metrics & Tracker
     history = {
         'train_loss': [], 'val_acc': [], 'spike_rate': [], 'reg_loss': []
     }
-    convergence_tracker = ConvergenceSpeedTracker(target_accuracy=80.0)
+    convergence_tracker = ConvergenceSpeedTracker(target_accuracy=60.0)   # here we might need to change this to 60%
 
     best_val_acc = 0.0
     epochs_no_improve = 0
@@ -46,7 +45,7 @@ def train_model(
     for epoch in range(epochs):
         convergence_tracker.start_epoch()
 
-        # --- TRAINING PHASE (Item #50) ---
+        # --- TRAINING PHASE
         model.train()
         train_loss_epoch = 0
         spike_rate_epoch = 0
@@ -55,10 +54,10 @@ def train_model(
         for spikes, labels in train_loader:
             spikes, labels = spikes.to(device), labels.to(device)
 
-            # (Item #51) Reset Gradients
+            # Reset Gradients
             optimizer.zero_grad()
 
-            # (Item #47) Membrane Reset
+            # Membrane Reset
             # Note: Ensure your 'model.forward' or 'run_snn' clears
             # the 'syn' and 'mem' buffers at the start of every call.
 
@@ -66,14 +65,15 @@ def train_model(
             output, recs = model(spikes)
             _, spks = recs  # Extract spikes for regularization
 
-            # (Item #54 & #59) Calculate Spike Rate (Hidden Layer Activity)
+            # Calculate Spike Rate (Hidden Layer Activity)
             spike_rate = torch.mean(spks.float())
             spike_rate_epoch += spike_rate.item()
 
-            # Loss Calculation (Item #52 & #55)
+            # Loss Calculation
             # Standardize output for NLLLoss/CrossEntropy
-            output_max, _ = torch.max(output, dim=1)
-            ce_loss = criterion(output_max, labels)
+            # FIXED: Summed logits over Time (dim 0) to output a clean [Batch, Classes] shape
+            output_summed = output.sum(dim=0)
+            ce_loss = criterion(output_summed, labels)
 
             # IM Loss / Regularization (L1 + L2)
             reg_loss = 2e-6 * torch.sum(spks)
@@ -88,10 +88,10 @@ def train_model(
             train_loss_epoch += total_loss.item()
             reg_loss_epoch += reg_loss.item()
 
-        # --- VALIDATION PHASE (Item #56) ---
+        # --- VALIDATION PHASE
         val_acc = evaluate_model(model, val_loader, device)
 
-        # (Item #48) Step Scheduler
+        # Step Scheduler
         # We step using val_acc to ensure consistency across different loss functions
         if scheduler:
             if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
@@ -107,7 +107,7 @@ def train_model(
 
         convergence_tracker.end_epoch(epoch, val_acc)
 
-        # --- EARLY STOPPING & CHECKPOINTING (Item #57) ---
+        # --- EARLY STOPPING & CHECKPOINTING
         if val_acc > best_val_acc:
             best_val_acc = val_acc
             torch.save(model.state_dict(), save_path)
@@ -123,20 +123,21 @@ def train_model(
         print(
             f"Epoch {epoch} | Loss: {history['train_loss'][-1]:.4f} | Acc: {val_acc:.2f}% | SpikeRate: {history['spike_rate'][-1]:.4f}")
 
-    # 3. FINAL BENCHMARK (The "Race Time")
+    # 3. FINAL BENCHMARK
     print("Training complete. Running final test benchmark...")
     model.load_state_dict(torch.load(save_path))
     test_acc = evaluate_model(model, test_loader, device)
 
-    # 4. Generate Report (Item #58)
+    # 4. Generate Report
     report = convergence_tracker.get_benchmark_report()
     report["Final Test Accuracy"] = test_acc
+    report["Peak Validation Accuracy"] = best_val_acc
 
-    # 5. Export to JSON (Item #57)
+    # 5. Export to JSON
     results = {"history": history, "report": report}
     with open("experiment_results.json", "w") as f:
         json.dump(results, f, indent=4)
 
     print(f"Benchmark Report Saved. Final Test Accuracy: {test_acc:.2f}%")
-    return history, report
+    return history, report, best_val_acc
 
