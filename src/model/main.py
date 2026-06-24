@@ -4,11 +4,12 @@ import numpy as np
 import json
 import os
 
+# Import your custom files
+# (Ensure the paths match your directory structure, e.g., src.models...)
+from src.model.recurrent_SNN import RecurrentSNN
+from src.model.shd_dataset import get_shd_dataloaders
+from src.model.SHD_training_validation import train_model
 
-# Import your custom files (Adjust these to match your file names)
-# from model import SpikingMLP
-# from data_loader import get_dataloaders
-# from train import train_model
 
 def set_all_seeds(seed):
     """
@@ -21,24 +22,28 @@ def set_all_seeds(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-
 def main():
-    # 1. Hardware & Experiment Setup
+    # 1. Hardware Setup
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Running on device: {device}")
 
     # We use 5 seeds for a statistically significant baseline
     seeds = [42, 123, 456, 789, 999]
 
-    # Placeholder for your dataloaders
-    # train_loader, val_loader, test_loader = get_dataloaders(batch_size=128)
+    # 2. Load Data (Done ONCE outside the loop to save massive amounts of time)
+    print("Initializing SHD Dataloaders... (This might take a moment to download/process)")
+    train_loader, val_loader, test_loader = get_shd_dataloaders(
+        data_dir="./data",
+        time_steps=100,
+        batch_size=128  # Safe default to prevent CUDA OutOfMemory errors
+    )
 
     # Store results across all seeds
     all_test_accs = []
     all_peak_val_accs = []
     experiment_log = {}
 
-    # 2. The Multi-Seed Experiment Loop
+    # 3. The Multi-Seed Experiment Loop
     for i, seed in enumerate(seeds):
         print(f"\n{'=' * 40}")
         print(f"Starting Run {i + 1}/{len(seeds)} | Seed: {seed}")
@@ -47,19 +52,26 @@ def main():
         # Lock the seed before initializing ANYTHING
         set_all_seeds(seed)
 
-        # 3. Initialize a FRESH model, optimizer, and scheduler per seed
-        # model = SpikingMLP(input_size=784, hidden_size=128, output_size=10).to(device)
+        # 4. Initialize a FRESH model per seed
+        model = RecurrentSNN(
+            input_size=700,      # SHD Cochlear channels
+            hidden_size=128,     # Width of your network
+            n_classes=20,        # SHD Target classes
+            num_layers=1,        # Change to 2 or 3 to test deeper recurrent dynamics!
+            tau_decay=0.9,
+            v_th=1.0,
+            surrogate="superspike",
+            output_type="spiking"
+        ).to(device)
 
-        # We must re-instantiate the optimizer here so momentum doesn't carry over!
-        # optimizer = optim.Adam(model.parameters(), lr=1e-3)
-
-        # scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='max', patience=3)
+        # 5. Initialize FRESH Optimizer and Scheduler
+        optimizer = optim.Adam(model.parameters(), lr=1e-3)
+        scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='max', patience=3, factor=0.5)
 
         # Define a unique save path for this specific seed
         model_save_path = f"best_model_seed_{seed}.pth"
 
-        # 4. Run your training function
-        """
+        # 6. Run your training function
         history, report, best_val_acc = train_model(
             model=model,
             train_loader=train_loader,
@@ -68,18 +80,12 @@ def main():
             optimizer=optimizer,
             scheduler=scheduler,
             device=device,
-            epochs=100,
-            patience=10, # Give it a bit more patience for SNNs
+            epochs=50,       # Start with 50 for testing, increase later if not converging
+            patience=10,     # Patience of 10 is good for SNNs since they can be noisy
             save_path=model_save_path
         )
-        """
 
-        # NOTE: Remove the placeholder variables below once you uncomment the real code above
-        report = {"Final Test Accuracy": 0.0}
-        best_val_acc = 0.0
-        history = {}
-
-        # 5. Record the final metrics for this seed
+        # 7. Record the final metrics for this seed
         final_test_acc = report["Final Test Accuracy"]
         all_test_accs.append(final_test_acc)
         all_peak_val_accs.append(best_val_acc)
@@ -90,7 +96,7 @@ def main():
             "history": history
         }
 
-    # 6. Calculate and Print Final Statistical Results
+    # 8. Calculate and Print Final Statistical Results
     print(f"\n{'=' * 40}")
     print("FINAL EXPERIMENT RESULTS")
     print(f"{'=' * 40}")
@@ -102,7 +108,7 @@ def main():
     print(f"Test Accuracy:  {mean_test:.2f}% ± {std_test:.2f}%")
     print(f"Peak Val Acc:   {mean_val:.2f}%")
 
-    # 7. Save the aggregate results
+    # 9. Save the aggregate results
     experiment_log["aggregate_stats"] = {
         "mean_test_acc": mean_test,
         "std_test_acc": std_test,
@@ -113,7 +119,6 @@ def main():
         json.dump(experiment_log, f, indent=4)
 
     print("Aggregate results saved to 'final_experiment_results.json'")
-
 
 if __name__ == "__main__":
     main()
