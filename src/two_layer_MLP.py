@@ -11,7 +11,7 @@ class TwoLayerSNN(nn.Module):
         self.fc1 = nn.Linear(input_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, output_size)
         
-        # 2. Spiking Layers (hiddeb layer lif1)
+        # 2. Spiking Layers (hidden layer lif1)
         self.lif1 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
         
         # For the baseline "Spiking Output", this remains a LIF neuron. (output layer: fc2, lif2)
@@ -86,7 +86,7 @@ class TwoLayerSNN(nn.Module):
             return empty_spikes, mem2_stacked, mem1
         
 
-        
+
 # ==========================================
 # GPU Setup & Test Run for your RTX 4070 Ti
 # ==========================================
