@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from lif_neuron import LIFNeuron
+from src.baseline.lif_neuron import LIFNeuron
 
 
 class TwoLayerSNN(nn.Module):

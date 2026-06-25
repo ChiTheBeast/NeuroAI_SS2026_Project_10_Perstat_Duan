@@ -1,9 +1,9 @@
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from randman_dataset import get_randman_loaders # Your file from Step 2
-from two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
-from eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
+from src.baseline.randman_dataset import get_randman_loaders # Your file from Step 2
+from src.baseline.two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
+from src.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
 
 def train_baseline(experiment_mode="spiking_rate", epochs=15):
     """
@@ -27,7 +27,7 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     train_loader, val_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
     
     # 2. Initialize Model & Optimizer
-    model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device)
+    model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device) # create new brain (reset)
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.
     

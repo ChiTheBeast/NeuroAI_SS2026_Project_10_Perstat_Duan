@@ -23,7 +23,7 @@ Capabilities & Core Technical Features:
 
 import torch
 import torch.nn as nn
-from src.lif_neuron import LIFNeuron
+from src.baseline.lif_neuron import LIFNeuron
 from src.surrogate_gradient import SpikingActivation
 
 
