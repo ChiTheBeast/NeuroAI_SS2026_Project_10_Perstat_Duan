@@ -4,6 +4,9 @@ import numpy as np
 from convergence_speed import ConvergenceSpeedTracker
 from accuracy_calc_eval import evaluate_model
 
+# Import your newly created unified loss functions
+from src.loss_functions import LossFunctions
+
 
 def train_model(
         model,
@@ -17,7 +20,8 @@ def train_model(
         epochs=100,  # IF Validation loss starts to rise while Training loss continues to fall: You are overfitting,
         # meaning we need less epochs
         patience=5,
-        save_path="best_model.pth"
+        save_path="best_model.pth",
+        use_im_loss=False  # Added toggle for the IM Loss experiment
 ):
     """
     A full research-grade training, validation, and benchmarking loop.
@@ -35,11 +39,16 @@ def train_model(
     history = {
         'train_loss': [], 'val_acc': [], 'spike_rate': [], 'reg_loss': []
     }
-    convergence_tracker = ConvergenceSpeedTracker(target_accuracy=60.0)   # here we might need to change this to 60%
+    convergence_tracker = ConvergenceSpeedTracker(target_accuracy=60.0)  # here we might need to change this to 60%
 
     best_val_acc = 0.0
     epochs_no_improve = 0
-    criterion = torch.nn.CrossEntropyLoss()
+
+    # Initialize your custom unified Loss Engine
+    loss_engine = LossFunctions(lambda_im=2.0, v_th=1.0).to(device)
+
+    # Automatically detect if we are running the Spiking or Non-Spiking experiment
+    output_type = getattr(model, 'output_type', 'spiking')
 
     # 2. Main Training Loop
     for epoch in range(epochs):
@@ -73,25 +82,29 @@ def train_model(
             spike_rate = torch.mean(all_spikes.float())
             spike_rate_epoch += spike_rate.item()
 
-            # Loss Calculation
-            # Standardize output for NLLLoss/CrossEntropy
-            # FIXED: Summed logits over Time (dim 0) to output a clean [Batch, Classes] shape
-            output_summed = output.sum(dim=0)
-            ce_loss = criterion(output_summed, labels)
+            # --- DYNAMIC LOSS ROUTING (The 3x3 Experiment Logic) ---
+            if output_type == "non_spiking":
+                # Config 1: Continuous Logit Output (No IM Loss)
+                total_loss = loss_engine.non_spiking_standard_loss(output, labels)
+                reg_loss_val = 0.0
 
-            # IM Loss / Regularization (L1 + L2)
-            # Applied globally across all hidden layers to prevent silent neurons
-            reg_loss = 2e-6 * torch.sum(all_spikes)
-            reg_loss += 2e-6 * torch.mean(torch.sum(torch.sum(all_spikes, dim=0), dim=0) ** 2)
+            elif output_type == "spiking" and not use_im_loss:
+                # Config 2: Spiking Output (Standard Cross Entropy, No IM Loss)
+                total_loss = loss_engine.spiking_standard_loss(output, labels)
+                reg_loss_val = 0.0
 
-            total_loss = ce_loss + reg_loss
+            elif output_type == "spiking" and use_im_loss:
+                # Config 3: Spiking Output WITH Information Maximization Loss
+                total_loss = loss_engine.spiking_im_loss(output, mems, labels)
+                im_penalty = loss_engine._compute_im_loss(mems)
+                reg_loss_val = (loss_engine.lambda_im * im_penalty).item()
 
             # Backward Pass
             total_loss.backward()
             optimizer.step()
 
             train_loss_epoch += total_loss.item()
-            reg_loss_epoch += reg_loss.item()
+            reg_loss_epoch += reg_loss_val
 
         # --- VALIDATION PHASE
         val_acc = evaluate_model(model, val_loader, device)
@@ -145,3 +158,4 @@ def train_model(
 
     print(f"Benchmark Report Saved. Final Test Accuracy: {test_acc:.2f}%")
     return history, report, best_val_acc
+
