@@ -1,5 +1,24 @@
 import torch
 import time
+import random
+import numpy as np
+
+def set_seed(seed: int):
+    """
+    Forces Python, NumPy, and PyTorch to be completely deterministic.
+    This guarantees that every run with the same seed gets the exact same
+    dataset, initial weights, and data splits.
+    """
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+        # These two lines force cuDNN to use deterministic algorithms
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 def evaluate_model(model, test_loader, device, output_type='spiking', time_dim=0):
     model.eval()
