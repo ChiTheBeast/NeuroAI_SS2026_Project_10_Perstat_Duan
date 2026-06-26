@@ -73,8 +73,10 @@ def evaluate_model(model, loader, device, output_type='spiking', time_dim=0):
 
             if output_type == 'spiking':
                 outputs = spikes2.sum(dim=time_dim)
-            elif output_type == 'linear_mean':
-                outputs = mem2.mean(dim=time_dim)
+            # elif output_type == 'linear_mean':
+            #     outputs = mem2.mean(dim=time_dim)
+            elif output_type == 'linear_sum':  # <--- CHANGED
+                outputs = mem2.sum(dim=time_dim) # <--- CHANGED
             elif output_type == 'linear_max':
                 outputs, _ = mem2.max(dim=time_dim)
 

@@ -6,7 +6,7 @@ from randman import make_classification_dataset
 
 class RandmanDataset(Dataset):
     # def __init__(self, n_classes=10, n_samples=1000, dim=2, time_steps=100):
-    def __init__(self, n_classes=10, n_samples=1000, dim_manifold=2, dim_embedding=10, time_steps=50):   
+    def __init__(self, n_classes=10, n_samples=1000, dim_manifold=2, dim_embedding=10, time_steps=50):  # split n_samples to 80/10/10 
         """
         Generates a Randman dataset and bins it into dense PyTorch tensors.
         """

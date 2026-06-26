@@ -4,7 +4,7 @@ import torch.nn as nn
 
 
 class LossFunctions(nn.Module):
-    def __init__(self, lambda_im=2.0, v_th=1.0):
+    def __init__(self, lambda_im=0.1, v_th=1.0):
         """
         Unified container for the 3 selected project configurations.
         Matches the exact multi-layer Information Maximization Loss from the paper.

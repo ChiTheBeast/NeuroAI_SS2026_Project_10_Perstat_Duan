@@ -1,35 +1,26 @@
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from src.baseline.randman_dataset import get_randman_loaders # Your file from Step 2
+# from src.baseline.randman_dataset import get_randman_loaders # Your file from Step 2
 from src.baseline.two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
 from src.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
 from src.loss_functions import LossFunctions
 
-# def train_baseline(experiment_mode="spiking_rate", epochs=15, seed=42):
-def train_baseline(experiment_mode="spiking_rate", epochs=15):
+# def train_baseline(experiment_mode="spiking_rate", epochs=15):
+def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loader, features):
     """
     experiment_mode options: 
+      - "non_spiking_mean" (Model A)
       - "spiking_rate" (Model B)
-      - "non_spiking_max" (Model A.1)
-      - "non_spiking_mean" (Model A.2)
+      - " spiking_with_IM_loss (Model C)
     """
-    # print(f"\n--- Starting Training: {experiment_mode.upper()} ---")
-
-    # # eval utality
-    # print(f"\n{'='*40}")
-    # print(f" STARTING EXPERIMENT: {experiment_mode.upper()}")
-    # print(f"{'='*40}")
-
-    # Lock down the randomness for this specific run
-    # set_seed(seed)
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
-    # 1. Load Data
-    BATCH_SIZE = 64
-    TIME_STEPS = 50 # Reduced slightly for faster baseline testing
-    train_loader, val_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
+    # # 1. Load Data
+    # BATCH_SIZE = 64
+    # TIME_STEPS = 50 # Reduced slightly for faster baseline testing
+    # train_loader, val_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
     
     # 2. Initialize Model & Optimizer
     model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device) # create new brain (reset)
@@ -37,53 +28,7 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.
     
     # Initialize the new Unified Loss Engine
-    loss_engine = LossFunctions(lambda_im=2.0, v_th=1.0)
-    # # 3. Training Loop
-    # for epoch in range(epochs):
-    #     model.train()
-    #     running_loss = 0.0
-    #     correct = 0
-    #     total = 0
-        
-    #     for x_batch, y_batch in train_loader:
-    #         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
-    #         x_batch = x_batch.transpose(0, 1) # [Time, Batch, Features]
-            
-    #         optimizer.zero_grad()
-            
-    #         # Forward pass
-    #         out_spikes, out_mem = model(x_batch)
-            
-    #         # --- APPLY THE CHOSEN LOSS FORMALISM ---
-    #         if experiment_mode == "spiking_rate":
-    #             # Average spikes over time: shape becomes [Batch, Classes]
-    #             network_output = torch.mean(out_spikes, dim=0) 
-                
-    #         elif experiment_mode == "non_spiking_max":
-    #             # Max membrane potential over time: shape becomes [Batch, Classes]
-    #             network_output, _ = torch.max(out_mem, dim=0)
-                
-    #         elif experiment_mode == "non_spiking_mean":
-    #             # Mean membrane potential over time: shape becomes [Batch, Classes]
-    #             network_output = torch.mean(out_mem, dim=0)
-                
-    #         else:
-    #             raise ValueError("Invalid experiment mode")
-            
-    #         # Calculate Loss & Backpropagate
-    #         loss = criterion(network_output, y_batch)
-    #         loss.backward()
-    #         optimizer.step()
-            
-    #         running_loss += loss.item()
-            
-    #         # Calculate Training Accuracy
-    #         _, predicted = network_output.max(1)
-    #         total += y_batch.size(0)
-    #         correct += predicted.eq(y_batch).sum().item()
-            
-    #     train_acc = 100. * correct / total
-    #     print(f"Epoch [{epoch+1}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Acc: {train_acc:.2f}%")
+    loss_engine = LossFunctions(lambda_im=0.1, v_th=1.0)
 
     # Initialize the convergence tracker (aiming for 85% accuracy)
     tracker = ConvergenceSpeedTracker(target_accuracy=85.0)
@@ -93,8 +38,11 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
     # eval_type = "spiking" if experiment_mode == "spiking_rate" else "linear_mean"
 
     # We now have 3 modes!
-    is_spiking = False if experiment_mode == "non_spiking_mean" else True
-    eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
+    # is_spiking = False if experiment_mode == "non_spiking_mean" else True
+    # eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
+
+    is_spiking = False if experiment_mode == "non_spiking_sum" else True
+    eval_type = "linear_sum" if experiment_mode == "non_spiking_sum" else "spiking"
 
     # # Trackers for our new metrics
     # history_loss = []
@@ -176,9 +124,11 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
             # ==========================================
             # APPLY THE LOSS ENGINE DYNAMICALLY
             # ==========================================
-            if experiment_mode == "non_spiking_mean":
+            # if experiment_mode == "non_spiking_mean":
+            if experiment_mode == "non_spiking_sum":
                 # Out_mem is bounded by time, so we average it over time first
-                logits = out_mem.mean(dim=0) 
+                # logits = out_mem.mean(dim=0) 
+                logits = out_mem.sum(dim=0) # <--- Now both use .sum()
                 loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
                 
             elif experiment_mode == "spiking_rate":
@@ -213,7 +163,8 @@ def train_baseline(experiment_mode="spiking_rate", epochs=15):
         metrics["hidden_spike_rate"].append((total_hidden_sr / len(train_loader)) * 100)
         metrics["output_spike_rate"].append((total_out_sr / len(train_loader)) * 100)
         
-        print(f"  Epoch [{epoch+1:02d}/{epochs}] | Loss: {avg_loss:.4f} | Val Acc: {val_acc:.2f}% | Hidden Firing Rate: {metrics['hidden_spike_rate'][-1]:.2f}%")
+        if (epoch + 1) % 10 == 0 or (epoch + 1) == epochs:
+            print(f"  Epoch [{epoch+1:02d}/{epochs}] | Loss: {avg_loss:.4f} | Val Acc: {val_acc:.2f}% | Hidden Firing Rate: {metrics['hidden_spike_rate'][-1]:.2f}%")
     # # Extract the peak accuracy from the report to return to main.py
     # report = tracker.get_benchmark_report()
     # peak_acc = float(report["Peak Accuracy Achieved"].replace("%", ""))
