@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from src.surrogate_gradient import SpikingActivation
+from snntorch import surrogate
 
 
 class LIFNeuron(nn.Module):
@@ -10,11 +10,13 @@ class LIFNeuron(nn.Module):
     Uses a Hard Reset to replicate the 2022 IM-Loss paper baseline.
     """
 
-    def __init__(self, tau_decay=0.8, v_th=1.0, surrogate_method='superspike', alpha=10.0):
+    def __init__(self, tau_decay=0.8, v_th=1.0, alpha=10.0):
         super(LIFNeuron, self).__init__()
         self.tau_decay = tau_decay
         self.v_th = v_th
-        self.spike_func = SpikingActivation(method=surrogate_method, alpha=alpha)
+
+        # Initialize the snnTorch SuperSpike surrogate gradient
+        self.spike_func = surrogate.superspike(alpha=alpha)
 
     def forward(self, input_current, mem, spikes):
         """
@@ -34,6 +36,8 @@ class LIFNeuron(nn.Module):
         mem = self.tau_decay * mem * (1.0 - spikes) + input_current
 
         # Equation 6: o(t) = 1 if u(t) >= v_th else 0 (with surrogate gradient)
-        spikes = self.spike_func(mem, self.v_th)
+        # CRITICAL: snnTorch expects the distance from the threshold, so we pass (mem - v_th)
+        spikes = self.spike_func(mem - self.v_th)
 
         return spikes, mem
+
