@@ -21,8 +21,8 @@ def run_experiments():
 
     # Dictionary to aggregate results across all seeds
     results = {
-        # "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": []},
-        "non_spiking_sum": {"test_accs": [], "times": [], "hidden_sr": []},
+        "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": []},
+        # "non_spiking_final": {"test_accs": [], "times": [], "hidden_sr": []},
         "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []},
         # "spiking_im":       {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
     }
@@ -44,7 +44,7 @@ def run_experiments():
         )
 
         # Build the exact sequence of experiments to run for this seed
-        experiments = [("non_spiking_sum", None), ("spiking_rate", None)]
+        experiments = [("non_spiking_mean", None), ("spiking_rate", None)]
         for lam in CONFIG["lambda"]:
             experiments.append(("spiking_im", lam))
 

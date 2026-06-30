@@ -60,7 +60,11 @@ class TwoLayerSNN(nn.Module):
             
             # We return empty spikes because the network isn't spiking
             empty_spikes = torch.zeros_like(mem2_stacked)
-            return empty_spikes, mem2_stacked, spikes1, mem1
+            return empty_spikes, mem2_stacked, spikes1, mem1      
+            # # SCALING: Divide by time_steps to keep the logit scale manageable
+            # mem2_final = mem2_stacked.mean(dim=0) * 10 
+            # empty_spikes = torch.zeros_like(mem2_stacked)
+            # return empty_spikes, mem2_final, spikes1, mem1
         
 
 

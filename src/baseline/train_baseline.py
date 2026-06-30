@@ -41,8 +41,8 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
     # is_spiking = False if experiment_mode == "non_spiking_mean" else True
     # eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
 
-    is_spiking = False if experiment_mode == "non_spiking_sum" else True
-    eval_type = "linear_sum" if experiment_mode == "non_spiking_sum" else "spiking"
+    is_spiking = False if experiment_mode == "non_spiking_mean" else True
+    eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
 
     # # Trackers for our new metrics
     # history_loss = []
@@ -125,11 +125,16 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
             # APPLY THE LOSS ENGINE DYNAMICALLY
             # ==========================================
             # if experiment_mode == "non_spiking_mean":
-            if experiment_mode == "non_spiking_sum":
+            if experiment_mode == "non_spiking_mean":
                 # Out_mem is bounded by time, so we average it over time first
-                # logits = out_mem.mean(dim=0) 
-                logits = out_mem.sum(dim=0) # <--- Now both use .sum()
+                logits = out_mem.mean(dim=0) 
+                # logits = out_mem.sum(dim=0) # <--- Now both use .sum()
                 loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
+                # loss = loss_engine.non_spiking_standard_loss(out_mem, y_batch)
+
+                # Grab the last timestep [-1] and multiply by 10.0.
+                # logits = out_mem[-1] * 10.0 
+                # loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
                 
             elif experiment_mode == "spiking_rate":
                 loss = loss_engine.spiking_standard_loss(out_spikes, y_batch)
