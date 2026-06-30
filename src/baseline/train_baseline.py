@@ -7,7 +7,7 @@ from src.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Inj
 from src.loss_functions import LossFunctions
 
 # def train_baseline(experiment_mode="spiking_rate", epochs=15):
-def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loader, features):
+def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loader, features, lambda_im=0.1):
     """
     experiment_mode options: 
       - "non_spiking_mean" (Model A)
@@ -28,7 +28,7 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
     optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.
     
     # Initialize the new Unified Loss Engine
-    loss_engine = LossFunctions(lambda_im=0.1, v_th=1.0)
+    loss_engine = LossFunctions(lambda_im=lambda_im, v_th=1.0)
 
     # Initialize the convergence tracker (aiming for 85% accuracy)
     tracker = ConvergenceSpeedTracker(target_accuracy=85.0)
