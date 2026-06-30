@@ -24,7 +24,7 @@ Capabilities & Core Technical Features:
 import torch
 import torch.nn as nn
 from src.baseline.lif_neuron import LIFNeuron
-from src.surrogate_gradient import SpikingActivation
+from src.baseline.surrogate_gradient import SpikingActivation
 
 
 class RecurrentSNN(nn.Module):

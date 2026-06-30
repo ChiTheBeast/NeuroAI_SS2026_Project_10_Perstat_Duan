@@ -1,6 +1,6 @@
 import numpy as np
 from src.baseline.train_baseline import train_baseline
-from src.eval_acc_and_speed import set_seed
+from src.baseline.eval_acc_and_speed import set_seed
 from src.baseline.randman_dataset import get_randman_loaders # <--- Moved here!
 
 # --- EXPERIMENT CONFIGURATION ---

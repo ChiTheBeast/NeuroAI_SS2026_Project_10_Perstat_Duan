@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.optim as optim
 # from src.baseline.randman_dataset import get_randman_loaders # Your file from Step 2
 from src.baseline.two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
-from src.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
+from src.baseline.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
 from src.loss_functions import LossFunctions
 
 # def train_baseline(experiment_mode="spiking_rate", epochs=15):
