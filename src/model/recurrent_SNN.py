@@ -23,8 +23,8 @@ Capabilities & Core Technical Features:
 
 import torch
 import torch.nn as nn
-from src.baseline.lif_neuron import LIFNeuron
-from src.baseline.surrogate_gradient import SpikingActivation
+from src.lif_neuron_rsnn import LIFNeuron
+from src.surrogate_gradient import SpikingActivation
 
 
 class RecurrentSNN(nn.Module):
@@ -73,11 +73,13 @@ class RecurrentSNN(nn.Module):
             nn.init.orthogonal_(rec_layer.weight)
             self.rec_layers.append(rec_layer)
 
-            self.lif_layers.append(LIFNeuron(tau=tau_decay, v_threshold=v_th, surrogate=surrogate))
+            # FIXED: Updated parameter names to match our custom LIFNeuron (tau_decay, v_th, surrogate_method)
+            self.lif_layers.append(LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate))
             in_features = hidden_size
 
         self.fc_out = nn.Linear(hidden_size, n_classes)
-        self.lif_out = LIFNeuron(tau=tau_decay, v_threshold=v_th, surrogate=surrogate)
+        # FIXED: Updated parameter names to match our custom LIFNeuron
+        self.lif_out = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
 
     def forward(self, x: torch.Tensor, return_metrics: bool = False):
         """

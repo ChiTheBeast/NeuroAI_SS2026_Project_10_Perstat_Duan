@@ -92,3 +92,4 @@ class LossFunctions(nn.Module):
 #     layers_mem_list=[hidden_mem, output_mem],
 #     targets=batch_targets
 # )
+
