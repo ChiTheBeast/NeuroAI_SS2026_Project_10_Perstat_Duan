@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from lif_neuron import LIFNeuron
+from src.baseline.lif_neuron import LIFNeuron
 
 
 class TwoLayerSNN(nn.Module):
@@ -29,29 +29,6 @@ class TwoLayerSNN(nn.Module):
         3. Output Membrane Potential: mem2
         4. Hidden Membrane Potential mem1
     """
-    # def forward(self, x, return_hidden_mem=False): # x: raw input dataset
-    #     """
-    #     x shape expected: [Time_steps, Batch_size, input_size]
-    #     """
-    #     # PyTorch nn.Linear automatically applies to the last dimension, 
-    #     # seamlessly handling our 3D [Time, Batch, Features] tensors.
-        
-    #     # --- Layer 1 (Hidden) ---
-    #     current1 = self.fc1(x) # The input data passes through the first set of synaptic weights. This generates a continuous electrical "current."
-        
-    #     # We extract the membrane potential (mem1) because the IM-Loss paper states
-    #     # the loss is calculated on the intermediate layers, NOT the output layer.
-    #     spikes1, mem1 = self.lif1(current1, return_mem=True) # This is your hidden layer of spiking neurons. It takes that continuous current and builds up a "membrane voltage" (mem1). Whenever that voltage hits a threshold, the neuron fires a discrete spike (spikes1). We save mem1 because the paper specifically states that the IM-Loss must be calculated using the hidden layer's voltage.
-        
-    #     # --- Layer 2 (Output) ---
-    #     current2 = self.fc2(spikes1) # Those discrete 1s and 0s from the hidden layer now pass through the second set of synaptic weights, generating a new current.
-    #     spikes2, mem2 = self.lif2(current2, return_mem=True) # This is your final output layer. It takes the second current, builds up its own voltage (mem2), and fires final output spikes (spikes2).
-        
-    #     # We now return mem2 (for Model A) and mem1 (for Phase 2 IM-Loss)
-    #     if return_hidden_mem:
-    #         return spikes2, mem2, mem1 # We need spikes2 to calculate accuracy, mem2 for your non-spiking baselines, and mem1 for your upcoming IM-Loss.
-        
-    #     return spikes2, mem2
 
     # If we are running the non_spiking baseline, the final layer should not be a LIF neuron. If it acts like a LIF neuron, its voltage will constantly reset, which ruins the continuous accumulation of "evidence" (membrane potential) over time. For a non-spiking output, we want a Leaky Integrator (LI)—a neuron that leaks voltage over time but never actually fires a spike or resets.
     def forward(self, x, spiking_output=True):
@@ -68,7 +45,7 @@ class TwoLayerSNN(nn.Module):
         if spiking_output:
             # Condition 2 & Phase 2: Fully Spiking Output
             spikes2, mem2 = self.lif2(current2, return_mem=True)
-            return spikes2, mem2, mem1
+            return spikes2, mem2, spikes1, mem1
             
         else:
             # Condition 1: Non-Spiking Output (Leaky Integrator without threshold/spikes)
@@ -83,7 +60,11 @@ class TwoLayerSNN(nn.Module):
             
             # We return empty spikes because the network isn't spiking
             empty_spikes = torch.zeros_like(mem2_stacked)
-            return empty_spikes, mem2_stacked, mem1
+            return empty_spikes, mem2_stacked, spikes1, mem1      
+            # # SCALING: Divide by time_steps to keep the logit scale manageable
+            # mem2_final = mem2_stacked.mean(dim=0) * 10 
+            # empty_spikes = torch.zeros_like(mem2_stacked)
+            # return empty_spikes, mem2_final, spikes1, mem1
         
 
 
