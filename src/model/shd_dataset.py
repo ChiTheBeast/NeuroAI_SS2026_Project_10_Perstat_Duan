@@ -12,7 +12,7 @@ def get_shd_dataloaders(
         data_dir: str = "./data",
         time_steps: int = 100,  # 100 ms
         batch_size: int = 256,  # 128 if 256 does not work
-        num_workers: int = 4,  # can be changed if this is not suitable
+        num_workers: int = 8,  # can be changed if this is not suitable
 ):
     """
     Downloads and prepares SHD DataLoaders using the official dataset split.

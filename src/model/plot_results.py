@@ -16,23 +16,27 @@ import os
 import snntorch.spikeplot as splt
 
 
-def plot_accuracy_curve(train_acc_list, test_acc_list, save_path='accuracy_curve.png'):
+def plot_accuracy_curve(train_acc_list, val_acc_list, test_acc=None, save_path='accuracy_curve.png'):
     """
-    Plots training and testing accuracy over epochs and saves the figure.
+    Plots training and validation accuracy over epochs, and adds a horizontal line for final test accuracy.
     """
     epochs = range(1, len(train_acc_list) + 1)
 
     plt.figure(figsize=(10, 6))
     if train_acc_list:
-        plt.plot(epochs, train_acc_list, label='Train Accuracy', marker='o', color='blue')
-    if test_acc_list:
-        plt.plot(epochs, test_acc_list, label='Validation Accuracy', marker='s', color='orange')
+        plt.plot(epochs, train_acc_list, label='Train Accuracy', marker='o', color='blue', alpha=0.7)
+    if val_acc_list:
+        plt.plot(epochs, val_acc_list, label='Validation Accuracy', marker='s', color='orange', alpha=0.7)
+
+    # NEW: Plot the final Test Accuracy as a horizontal line
+    if test_acc is not None:
+        plt.axhline(y=test_acc, color='red', linestyle='--', linewidth=2, label=f'Final Test Acc ({test_acc:.2f}%)')
 
     plt.title('Model Accuracy vs. Epochs')
     plt.xlabel('Epoch')
     plt.ylabel('Accuracy (%)')
     plt.grid(True, linestyle='--', alpha=0.7)
-    plt.legend()
+    plt.legend(loc='lower right') # Moved legend to bottom right so it doesn't block the data
 
     os.makedirs(os.path.dirname(save_path), exist_ok=True) if os.path.dirname(save_path) else None
     plt.savefig(save_path, bbox_inches='tight')
