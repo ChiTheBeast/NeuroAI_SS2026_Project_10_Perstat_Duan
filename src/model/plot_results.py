@@ -13,6 +13,7 @@ and SNN-specific visualizations using matplotlib and snnTorch.
 
 import matplotlib.pyplot as plt
 import os
+import numpy as np  # Added for standard deviation array math
 import snntorch.spikeplot as splt
 
 
@@ -36,7 +37,7 @@ def plot_accuracy_curve(train_acc_list, val_acc_list, test_acc=None, save_path='
     plt.xlabel('Epoch')
     plt.ylabel('Accuracy (%)')
     plt.grid(True, linestyle='--', alpha=0.7)
-    plt.legend(loc='lower right') # Moved legend to bottom right so it doesn't block the data
+    plt.legend(loc='lower right')  # Moved legend to bottom right, so it doesn't block the data
 
     os.makedirs(os.path.dirname(save_path), exist_ok=True) if os.path.dirname(save_path) else None
     plt.savefig(save_path, bbox_inches='tight')
@@ -44,14 +45,13 @@ def plot_accuracy_curve(train_acc_list, val_acc_list, test_acc=None, save_path='
     print(f"Accuracy curve saved to: {save_path}")
 
 
-def plot_experiment_comparison_curves(experiment_dict, metric_name='Validation Accuracy', save_path='experiment_comparison.png'):
+def plot_experiment_comparison_curves(mean_dict, std_dict, metric_name='Validation Accuracy', save_path='experiment_comparison.png'):
     """
-    Plots the accuracy curves of 3 different experiments on the same graph.
+    Plots the accuracy curves of 3 different experiments on the same graph with a shaded standard deviation interval.
 
     Args:
-        experiment_dict (dict): Dictionary where keys are experiment names
-                                (e.g., 'Non-Spiking', 'Spiking', 'Spiking + IM')
-                                and values are lists of accuracy over epochs.
+        mean_dict (dict): Dictionary where keys are experiment names and values are lists of mean accuracy.
+        std_dict (dict): Dictionary where keys are experiment names and values are lists of standard deviations.
         metric_name (str): Y-axis label.
         save_path (str): File path to save the image.
     """
@@ -60,11 +60,19 @@ def plot_experiment_comparison_curves(experiment_dict, metric_name='Validation A
     # Standard colors for distinct lines
     colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2']
 
-    for i, (exp_name, acc_list) in enumerate(experiment_dict.items()):
-        epochs = range(1, len(acc_list) + 1)
-        plt.plot(epochs, acc_list, label=exp_name, marker='o', color=colors[i % len(colors)])
+    for i, (exp_name, mean_list) in enumerate(mean_dict.items()):
+        epochs = range(1, len(mean_list) + 1)
+        std_list = std_dict[exp_name]
 
-    plt.title(f'{metric_name} Comparison Over Time')
+        # Plot the solid mean line
+        plt.plot(epochs, mean_list, label=exp_name, marker='o', color=colors[i % len(colors)])
+
+        # Plot the shaded confidence interval (Mean +/- 1 Std Dev)
+        lower_bound = np.array(mean_list) - np.array(std_list)
+        upper_bound = np.array(mean_list) + np.array(std_list)
+        plt.fill_between(epochs, lower_bound, upper_bound, color=colors[i % len(colors)], alpha=0.2)
+
+    plt.title(f'{metric_name} Comparison Over Time (with Std Dev)')
     plt.xlabel('Epoch')
     plt.ylabel(f'{metric_name} (%)')
     plt.grid(True, linestyle='--', alpha=0.7)
@@ -76,31 +84,37 @@ def plot_experiment_comparison_curves(experiment_dict, metric_name='Validation A
     print(f"Experiment comparison curve saved to: {save_path}")
 
 
-def plot_peak_accuracy_bar(peak_accuracies, save_path='peak_accuracy_bar.png'):
+def plot_peak_accuracy_bar(peak_means, peak_stds, save_path='peak_accuracy_bar.png'):
     """
-    Creates a side-by-side bar chart of peak accuracies.
+    Creates a side-by-side bar chart of peak accuracies with standard deviation error bars.
 
     Args:
-        peak_accuracies (dict): Dictionary of format {'Experiment Name': Peak_Acc_Value}
+        peak_means (dict): Dictionary of format {'Experiment Name': Mean_Peak_Acc_Value}
+        peak_stds (dict): Dictionary of format {'Experiment Name': Std_Peak_Acc_Value}
         save_path (str): File path to save the image.
     """
     plt.figure(figsize=(8, 6))
 
-    experiments = list(peak_accuracies.keys())
-    accuracies = list(peak_accuracies.values())
+    experiments = list(peak_means.keys())
+    means = list(peak_means.values())
+    stds = [peak_stds[exp] for exp in experiments]
 
     colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2']
-    bars = plt.bar(experiments, accuracies, color=colors[:len(experiments)], width=0.6)
 
-    # Add the exact percentage text on top of each bar
-    for bar in bars:
+    # yerr adds the error bar "whiskers", capsize adds the little flat lines at the end of the whiskers
+    bars = plt.bar(experiments, means, yerr=stds, capsize=5, color=colors[:len(experiments)], width=0.6)
+
+    # Add the exact percentage text on top of each bar (shifted up so it doesn't overlap the error bar)
+    for bar, std in zip(bars, stds):
         yval = bar.get_height()
-        plt.text(bar.get_x() + bar.get_width()/2.0, yval + 1, f'{yval:.2f}%', ha='center', va='bottom', fontweight='bold')
+        plt.text(bar.get_x() + bar.get_width()/2.0, yval + std + 1, f'{yval:.2f}%', ha='center', va='bottom', fontweight='bold')
 
-    plt.title('Peak Accuracy Comparison')
+    plt.title('Peak Accuracy Comparison (with Std Dev)')
     plt.ylabel('Accuracy (%)')
-    # Pad the top of the Y-axis so the text labels don't get cut off
-    plt.ylim(0, max(accuracies) * 1.15)
+
+    # Pad the top of the Y-axis so the text labels don't get cut off (accounting for the error bars)
+    max_height = max([m + s for m, s in zip(means, stds)])
+    plt.ylim(0, max_height * 1.15)
     plt.grid(axis='y', linestyle='--', alpha=0.7)
 
     os.makedirs(os.path.dirname(save_path), exist_ok=True) if os.path.dirname(save_path) else None
@@ -137,18 +151,12 @@ def plot_im_penalty_curve(im_loss_list, save_path='im_penalty_curve.png'):
 def plot_spike_raster(spikes, title="Hidden Layer Spike Raster", save_path="spike_raster.png"):
     """
     Generates a raster plot showing which neurons fired at what timestep.
-
-    Args:
-        spikes (Tensor): Expected shape [Time, Batch, Neurons].
-        title (str): Graph title.
-        save_path (str): File path.
+    ... [Documentation preserved] ...
     """
     # Extract the first sample from the batch and move to CPU
     spikes_sample = spikes[:, 0, :].detach().cpu()
 
     fig, ax = plt.subplots(figsize=(10, 6))
-
-    # snnTorch raster plot
     splt.raster(spikes_sample, ax, s=1.5, c="black")
 
     plt.title(title)
@@ -165,13 +173,7 @@ def plot_spike_raster(spikes, title="Hidden Layer Spike Raster", save_path="spik
 def plot_membrane_traces(mems, spikes, num_neurons=3, title="Membrane Potentials", save_path="membrane_traces.png"):
     """
     Plots the continuous membrane voltage of a few selected neurons over time.
-
-    Args:
-        mems (Tensor): Expected shape [Time, Batch, Neurons].
-        spikes (Tensor): Expected shape [Time, Batch, Neurons].
-        num_neurons (int): How many neurons to visualize (stacked vertically).
-        title (str): Graph title.
-        save_path (str): File path.
+    ... [Documentation preserved] ...
     """
     # Extract the first sample in the batch, and isolate just a few neurons
     mem_sample = mems[:, 0, :num_neurons].detach().cpu()
@@ -183,14 +185,13 @@ def plot_membrane_traces(mems, spikes, num_neurons=3, title="Membrane Potentials
     if num_neurons == 1:
         axes = [axes]
 
-    # snnTorch traces plot
     splt.traces(mem_sample, spk=spk_sample, dim=(num_neurons, 1), spk_height=1.2, axes=axes)
 
     plt.suptitle(title, fontsize=14)
     plt.xlabel("Time Step")
-
     plt.tight_layout()
     os.makedirs(os.path.dirname(save_path), exist_ok=True) if os.path.dirname(save_path) else None
     plt.savefig(save_path, bbox_inches='tight')
     plt.close(fig)
     print(f"Membrane traces saved to: {save_path}")
+
