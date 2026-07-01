@@ -38,7 +38,6 @@ def main():
         batch_size=256
     )
 
-    # --- NEW: 4 Experiments including the Lambda Sweep ---
     experiments = [
         {"name": "Non-Spiking", "output_type": "non_spiking", "use_im_loss": False, "lambda_val": 0.0},
         {"name": "Spiking", "output_type": "spiking", "use_im_loss": False, "lambda_val": 0.0},
@@ -47,6 +46,10 @@ def main():
     ]
 
     master_log = {}
+
+    # --- NEW: Trackers for the Cross-Layer Plot ---
+    cross_layer_im_means = {}
+    cross_layer_im_stds = {}
 
     for num_layers in layer_configs:
         print(f"\n{'#' * 50}")
@@ -103,7 +106,7 @@ def main():
                     patience=10,
                     save_path=model_save_path,
                     use_im_loss=exp["use_im_loss"],
-                    lambda_im=exp["lambda_val"]  # <--- NEW: Passes the lambda value!
+                    lambda_im=exp["lambda_val"]
                 )
 
                 final_test_accuracy = report["Final Test Accuracy"]
@@ -146,6 +149,11 @@ def main():
             curve_data_for_plot[exp_name] = np.mean(padded_curves, axis=0).tolist()
             curve_std_for_plot[exp_name] = np.std(padded_curves, axis=0).tolist()
 
+            # --- NEW: Catch the IM (L=2.0) data for the Cross-Layer Plot ---
+            if exp_name == "Spiking + IM (L=2.0)":
+                cross_layer_im_means[f"{num_layers} Layers"] = curve_data_for_plot[exp_name]
+                cross_layer_im_stds[f"{num_layers} Layers"] = curve_std_for_plot[exp_name]
+
             master_log[f"{num_layers}L_{exp_name}"] = {
                 "mean_test_acc": np.mean(all_test_accs),
                 "std_test_acc": np.std(all_test_accs),
@@ -157,14 +165,12 @@ def main():
         # --- 10. GENERATE AGGREGATED COMPARISON PLOTS ---
         print(f"\nGenerating comparison plots for {num_layers} Layer(s)...")
 
-        # Plot A: All 4 experiments on one chart
         plot_experiment_comparison_curves(
             mean_dict=curve_data_for_plot,
             std_dict=curve_std_for_plot,
             save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png"
         )
 
-        # Plot B: Special Lambda Head-to-Head Plot (Only the IM Loss configs)
         lambda_curves = {k: v for k, v in curve_data_for_plot.items() if "IM" in k}
         lambda_stds = {k: v for k, v in curve_std_for_plot.items() if "IM" in k}
         plot_experiment_comparison_curves(
@@ -180,11 +186,20 @@ def main():
             save_path=f"results/peak_bar_{num_layers}_layers.png"
         )
 
-    # 11. Final Save (JSON)
+    # --- NEW: 11. GENERATE THE CROSS-LAYER PLOT ---
+    print("\nGenerating Cross-Layer Depth Comparison Plot...")
+    plot_experiment_comparison_curves(
+        mean_dict=cross_layer_im_means,
+        std_dict=cross_layer_im_stds,
+        metric_name='IM (L=2.0) Accuracy by Depth',
+        save_path='results/comparison_curve_cross_layer_IM.png'
+    )
+
+    # 12. Final Save (JSON)
     with open("results/final_master_experiment_results.json", "w") as f:
         json.dump(master_log, f, indent=4)
 
-    # 12. Final Save (CSV for Excel/Thesis)
+    # 13. Final Save (CSV for Excel/Thesis)
     csv_file = "results/final_master_summary_table.csv"
     with open(csv_file, mode='w', newline='') as file:
         writer = csv.writer(file)
