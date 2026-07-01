@@ -35,7 +35,7 @@ def main():
         torch.set_float32_matmul_precision('high')
 
     # We use 5 seeds for a statistically significant baseline
-    seeds = [42, 123, 456, 789, 999]
+    seeds = [3129, 1337, 67, 5792, 9060]  # generated with np.random.randint()
     layer_configs = [1, 2, 3]
 
     # 2. Load Data (Done ONCE outside the loop to save massive amounts of time)
@@ -192,4 +192,6 @@ if __name__ == "__main__":
     # Create results folder if it doesn't exist
     os.makedirs("results", exist_ok=True)
     main()
+
+
 
