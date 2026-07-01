@@ -19,7 +19,8 @@ def train_model(
         # meaning we need less epochs (We rely on patience to handle this automatically now).
         patience=10,  # if after 10 epochs it does not improve it will stop
         save_path="best_model.pth",
-        use_im_loss=False  # Added toggle for the IM Loss experiment
+        use_im_loss=False, # Added toggle for the IM Loss experiment
+        lambda_im=2.0
 ):
     """
     A full research-grade training, validation, and benchmarking loop.
@@ -43,8 +44,8 @@ def train_model(
     best_val_acc = 0.0
     epochs_no_improve = 0
 
-    # Initialize your custom unified Loss - so the IM loss ...
-    loss_engine = LossFunctions(lambda_im=2.0, v_th=1.0).to(device)
+    # Initialize your custom unified Loss - so the IM loss ... change the lambda if necessary
+    loss_engine = LossFunctions(lambda_im=lambda_im, v_th=1.0).to(device)
 
     # Automatically detect if we are running the Spiking or Non-Spiking experiment
     output_type = getattr(model, 'output_type', 'spiking')
