@@ -35,7 +35,8 @@ def main():
     train_loader, val_loader, test_loader = get_shd_dataloaders(
         data_dir="./data",
         time_steps=100,
-        batch_size=256
+        batch_size=256,  # smaller batch size also possible
+        num_workers=8,  # Use 8 CPU cores to pre-fetch batches, so we use more CPU
     )
 
     experiments = [
