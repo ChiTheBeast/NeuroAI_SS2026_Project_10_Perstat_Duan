@@ -1,4 +1,7 @@
 import numpy as np
+import json
+import os
+from datetime import datetime
 from src.baseline.train_baseline import train_baseline
 from src.baseline.eval_acc_and_speed import set_seed
 from src.baseline.randman_dataset import get_randman_loaders # <--- Moved here!
@@ -9,7 +12,7 @@ CONFIG = {
     "batch_size": 64,
     "time_steps": 50,
     "seeds": [42, 100, 777, 1024, 2026],
-    "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0]
+    "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0]
 }
 
 
@@ -21,15 +24,15 @@ def run_experiments():
 
     # Dictionary to aggregate results across all seeds
     results = {
-        "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": []},
+        "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": [], "acc_history": [], "loss_history": []},
         # "non_spiking_final": {"test_accs": [], "times": [], "hidden_sr": []},
-        "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []},
+        "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []},
         # "spiking_im":       {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
     }
 
     # Add a tracker for every lambda value in our sweep
     for lam in lams:
-        results[f"spiking_im_lam_{lam}"] = {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
+        results[f"spiking_im_lam_{lam}"] = {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []}
 
     for seed in seeds:
         print(f"\n{'='*50}")
@@ -85,6 +88,10 @@ def run_experiments():
             results[dict_key]["times"].append(metrics["training_time"])
             results[dict_key]["hidden_sr"].append(np.mean(metrics["hidden_spike_rate"]))
 
+            # Save Epoch-by-Epoch History
+            results[dict_key]["acc_history"].append(metrics["accuracy_history"])
+            results[dict_key]["loss_history"].append(metrics["loss_history"])
+
             # if mode == "spiking_rate":
             #     results[mode]["output_sr"].append(np.mean(metrics["output_spike_rate"]))
             if mode in ["spiking_rate", "spiking_im"]:
@@ -92,47 +99,42 @@ def run_experiments():
                 results[dict_key]["output_sr"].append(np.mean(metrics["output_spike_rate"]))
 
     # ==========================================
-    # PRINT FINAL SCIENTIFIC SUMMARY
+    # PRINT & SAVE FINAL SCIENTIFIC SUMMARY
     # ==========================================
-    print("\n\n" + "="*50)
-    print(" FINAL BENCHMARK SUMMARY (Averaged over 5 Seeds)")
-    print("="*50)
+    summary_text = "\n\n" + "="*50 + "\n FINAL BENCHMARK SUMMARY (Averaged over 5 Seeds)\n" + "="*50 + "\n"
 
-    # for mode in ["non_spiking_mean", "spiking_rate", "spiking_im"]:
-    for mode in ["non_spiking_sum", "spiking_rate", "spiking_im"]:
+    for dict_key, metrics_data in results.items():
+        avg_acc = np.mean(metrics_data["test_accs"])
+        std_acc = np.std(metrics_data["test_accs"])
+        avg_time = np.mean(metrics_data["times"])
+        avg_hidden_sr = np.mean(metrics_data["hidden_sr"])
 
-        # avg_acc = np.mean(results[mode]["test_accs"])
-        # std_acc = np.std(results[mode]["test_accs"])
-        # avg_time = np.mean(results[mode]["times"])
-        # avg_hidden_sr = np.mean(results[mode]["hidden_sr"])
+        summary_text += f"\n[{dict_key.upper()}]\n"
+        summary_text += f"  Final Test Accuracy  : {avg_acc:.2f}% ± {std_acc:.2f}%\n"
+        summary_text += f"  Avg Training Time    : {avg_time:.2f} seconds\n"
+        summary_text += f"  Avg Hidden Spike Rate: {avg_hidden_sr:.2f}%\n"
+        
+        if "output_sr" in metrics_data:
+            avg_out_sr = np.mean(metrics_data["output_sr"])
+            summary_text += f"  Avg Output Spike Rate: {avg_out_sr:.2f}%\n"
 
-        # print(f"\n[{mode.upper()}]")
-        # print(f"  Final Test Accuracy  : {avg_acc:.2f}% ± {std_acc:.2f}%")
-        # print(f"  Avg Training Time    : {avg_time:.2f} seconds")
-        # print(f"  Avg Hidden Spike Rate: {avg_hidden_sr:.2f}%")
-        # # if mode == "spiking_rate":
-        # #     avg_out_sr = np.mean(results[mode]["output_sr"])
-        # #     print(f"  Avg Output Spike Rate: {avg_out_sr:.2f}%")
+    print(summary_text)
 
-        # # Both spiking models print their output spike rate
-        # if mode in ["spiking_rate", "spiking_im"]:
-        #     avg_out_sr = np.mean(results[mode]["output_sr"])
-        #     print(f"  Avg Output Spike Rate: {avg_out_sr:.2f}%")
+    # --- SAVE TO FILES ---
+    os.makedirs("results", exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    
+    # Save the raw data for plotting
+    json_path = f"results/experiment_data_{timestamp}.json"
+    with open(json_path, "w") as f:
+        json.dump(results, f, indent=4)
+        
+    # Save the readable terminal summary
+    txt_path = f"results/summary_{timestamp}.txt"
+    with open(txt_path, "w") as f:
+        f.write(summary_text)
 
-        for dict_key, metrics_data in results.items():
-            avg_acc = np.mean(metrics_data["test_accs"])
-            std_acc = np.std(metrics_data["test_accs"])
-            avg_time = np.mean(metrics_data["times"])
-            avg_hidden_sr = np.mean(metrics_data["hidden_sr"])
-
-            print(f"\n[{dict_key.upper()}]")
-            print(f"  Final Test Accuracy  : {avg_acc:.2f}% ± {std_acc:.2f}%")
-            print(f"  Avg Training Time    : {avg_time:.2f} seconds")
-            print(f"  Avg Hidden Spike Rate: {avg_hidden_sr:.2f}%")
-            
-            if "output_sr" in metrics_data:
-                avg_out_sr = np.mean(metrics_data["output_sr"])
-                print(f"  Avg Output Spike Rate: {avg_out_sr:.2f}%")
+    print(f"\n[INFO] Results successfully saved to /results folder!")
 
 if __name__ == "__main__":
     run_experiments()
