@@ -111,6 +111,11 @@ class RecurrentSNN(nn.Module):
         all_hidden_mems = [[] for _ in range(self.num_layers)]
         all_hidden_spikes = [[] for _ in range(self.num_layers)]
 
+        # Pre-allocate stacked buffers directly on GPU once per forward pass
+        if return_metrics:
+            stacked_mems = [torch.empty(T, B, self.hidden_size, device=x.device) for _ in range(self.num_layers)]
+            stacked_spikes = [torch.empty(T, B, self.hidden_size, device=x.device) for _ in range(self.num_layers)]
+
         # Iterate sequentially through independent time frames
         for t in range(T):
             current_input = x[t]
@@ -120,9 +125,14 @@ class RecurrentSNN(nn.Module):
                 i_h = self.fc_layers[l](current_input) + self.rec_layers[l](s_h[l])
                 s_h[l], mem_h[l] = self.lif_layers[l](i_h, mem_h[l], s_h[l])
 
+                # if return_metrics:
+                #     all_hidden_mems[l].append(mem_h[l].clone())
+                #     all_hidden_spikes[l].append(s_h[l].clone())
+
                 if return_metrics:
-                    all_hidden_mems[l].append(mem_h[l].clone())
-                    all_hidden_spikes[l].append(s_h[l].clone())
+                    # Write directly to pre-allocated buffer without cloning
+                    stacked_mems[l][t] = mem_h[l]
+                    stacked_spikes[l][t] = s_h[l]
 
                 current_input = s_h[l]
 
@@ -141,9 +151,16 @@ class RecurrentSNN(nn.Module):
         else:
             out = logit_accum
 
+        # if return_metrics:
+        #     stacked_mems = [torch.stack(m, dim=0) for m in all_hidden_mems]
+        #     stacked_spikes = [torch.stack(s, dim=0) for s in all_hidden_spikes]
+        #     return out, stacked_mems, stacked_spikes
+
+        # return out
+
+        # Format final prediction matrices
+        # FIXED: Directly return the pre-allocated tensors!
         if return_metrics:
-            stacked_mems = [torch.stack(m, dim=0) for m in all_hidden_mems]
-            stacked_spikes = [torch.stack(s, dim=0) for s in all_hidden_spikes]
             return out, stacked_mems, stacked_spikes
 
         return out

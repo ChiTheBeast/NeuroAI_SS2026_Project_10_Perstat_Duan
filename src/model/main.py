@@ -19,6 +19,8 @@ def set_all_seeds(seed):
     np.random.seed(seed)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
+    # torch.backends.cudnn.deterministic = False
+    # torch.backends.cudnn.benchmark = True
 
 
 def main():
@@ -88,6 +90,11 @@ def main():
                     surrogate="superspike",
                     output_type=exp["output_type"]
                 ).to(device)
+
+                # # Compile the temporal loop into optimized fused CUDA kernels
+                # if hasattr(torch, "compile"):
+                #     print("Compiling model with PyTorch 2.0 Inductor...")
+                #     model = torch.compile(model)
 
                 optimizer = optim.Adam(model.parameters(), lr=1e-3)
                 scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='max', patience=3, factor=0.5)

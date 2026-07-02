@@ -64,21 +64,85 @@ def train_model(
         correct_train = 0
         total_train = 0
 
+        # for spikes, labels in train_loader:
+        #     spikes, labels = spikes.to(device), labels.to(device)
+
+        #     # Reset Gradients
+        #     optimizer.zero_grad()
+
+        #     # Membrane Reset
+        #     # Note: Ensure your 'model.forward' or 'run_snn' clears
+        #     # the 'syn' and 'mem' buffers at the start of every call.
+
+        #     # Forward Pass: Request metrics for multi-layer spike extraction
+        #     output, mems, hidden_spikes = model(spikes, return_metrics=True)
+
+        #     # --- Training Accuracy Calculation ---
+        #     # Sum spikes over time if spiking output, otherwise just take the logits
+        #     if output_type == "spiking":
+        #         output_sum = torch.sum(output, dim=0)
+        #         _, predicted = torch.max(output_sum.data, 1)
+        #     else:
+        #         _, predicted = torch.max(output.data, 1)
+
+        #     total_train += labels.size(0)
+        #     correct_train += (predicted == labels).sum().item()
+
+        #     # --- Multi-Layer Spike Aggregation ---
+        #     # Concatenate spikes from all layers [T, B, Total_Hidden_Neurons]
+        #     # to handle 1, 2, or 3+ hidden layers dynamically
+        #     all_spikes = torch.cat(hidden_spikes, dim=2)
+
+        #     # Calculate Spike Rate (Average activity across all layers)
+        #     spike_rate = torch.mean(all_spikes.float())
+        #     spike_rate_epoch += spike_rate.item()
+
+        #     # --- DYNAMIC LOSS ROUTING (The 3x3 Experiment Logic) ---
+        #     if output_type == "non_spiking":
+        #         # Config 1: Continuous Logit Output (No IM Loss)
+        #         total_loss = loss_engine.non_spiking_standard_loss(output, labels)
+        #         reg_loss_val = 0.0
+
+        #     elif output_type == "spiking" and not use_im_loss:
+        #         # Config 2: Spiking Output (Standard Cross Entropy, No IM Loss)
+        #         total_loss = loss_engine.spiking_standard_loss(output, labels)
+        #         reg_loss_val = 0.0
+
+        #     elif output_type == "spiking" and use_im_loss:
+        #         # Config 3: Spiking Output WITH Information Maximization Loss
+        #         total_loss = loss_engine.spiking_im_loss(output, mems, labels)
+        #         im_penalty = loss_engine._compute_im_loss(mems)
+        #         reg_loss_val = (loss_engine.lambda_im * im_penalty).item()
+
+        #     # Backward Pass
+        #     total_loss.backward()
+        #     optimizer.step()
+
+        #     train_loss_epoch += total_loss.item()
+        #     reg_loss_epoch += reg_loss_val
+
         for spikes, labels in train_loader:
-            spikes, labels = spikes.to(device), labels.to(device)
+            spikes = spikes.to(device, non_blocking=True)
+            labels = labels.to(device, non_blocking=True)
 
             # Reset Gradients
             optimizer.zero_grad()
 
-            # Membrane Reset
-            # Note: Ensure your 'model.forward' or 'run_snn' clears
-            # the 'syn' and 'mem' buffers at the start of every call.
+            # Conditionally execute forward pass and unpack safely
+            if use_im_loss:
+                output, mems, hidden_spikes = model(spikes, return_metrics=True)
+                
+                # Compute actual multi-layer spike activity
+                all_spikes = torch.cat(hidden_spikes, dim=2)
+                spike_rate = torch.mean(all_spikes.float()).item()
+            else:
+                output = model(spikes, return_metrics=False)
+                mems, hidden_spikes = None, None
+                spike_rate = 0.0  # Skip heavy metric extraction to preserve speed
 
-            # Forward Pass: Request metrics for multi-layer spike extraction
-            output, mems, hidden_spikes = model(spikes, return_metrics=True)
+            spike_rate_epoch += spike_rate
 
             # --- Training Accuracy Calculation ---
-            # Sum spikes over time if spiking output, otherwise just take the logits
             if output_type == "spiking":
                 output_sum = torch.sum(output, dim=0)
                 _, predicted = torch.max(output_sum.data, 1)
@@ -87,15 +151,6 @@ def train_model(
 
             total_train += labels.size(0)
             correct_train += (predicted == labels).sum().item()
-
-            # --- Multi-Layer Spike Aggregation ---
-            # Concatenate spikes from all layers [T, B, Total_Hidden_Neurons]
-            # to handle 1, 2, or 3+ hidden layers dynamically
-            all_spikes = torch.cat(hidden_spikes, dim=2)
-
-            # Calculate Spike Rate (Average activity across all layers)
-            spike_rate = torch.mean(all_spikes.float())
-            spike_rate_epoch += spike_rate.item()
 
             # --- DYNAMIC LOSS ROUTING (The 3x3 Experiment Logic) ---
             if output_type == "non_spiking":
