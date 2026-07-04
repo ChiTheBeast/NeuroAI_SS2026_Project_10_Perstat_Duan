@@ -2,6 +2,8 @@ import torch
 import tonic
 import tonic.transforms as transforms
 from torch.utils.data import DataLoader, random_split
+import os
+import sys
 
 # Constants for the SHD dataset
 N_NEURONS = 700  # neurons (cochlear channels), polarity is always 1 (no ON/OFF distinction)
@@ -12,7 +14,7 @@ def get_shd_dataloaders(
         data_dir: str = "./data",
         time_steps: int = 100,  # 100 ms
         batch_size: int = 256,  # 128 if 256 does not work
-        num_workers: int = 8,  # can be changed if this is not suitable
+        num_workers: int = 4,   # 4 is safer and faster on Windows multi-processing
 ):
     """
     Downloads and prepares SHD DataLoaders using the official dataset split.
@@ -21,6 +23,7 @@ def get_shd_dataloaders(
     - Official Training Data: Split into Train (90%) and Validation (10%) sets.
       This allows for model tuning and early stopping without 'seeing' the test data.
     - Official Test Data: Left untouched as the final held-out benchmark.
+    - Disk Caching: Pre-bins audio frames to SSD on first run to eliminate CPU bottlenecks.
 
     Args:
         data_dir (str): Path to store/load dataset files.
@@ -31,6 +34,7 @@ def get_shd_dataloaders(
     Returns:
         tuple: (train_loader, val_loader, test_loader)
     """
+    os.makedirs(data_dir, exist_ok=True)
 
     # Transform to convert asynchronous events into frames [Time, Channels, Neurons]
     frame_transform = transforms.ToFrame(
@@ -38,17 +42,28 @@ def get_shd_dataloaders(
         n_time_bins=time_steps,
     )
 
-    # 1. Load the official sets
-    # These automatically download to data_dir if not present.
-    train_set_official = tonic.datasets.SHD(
-        save_to=data_dir, train=True, transform=frame_transform
+    # 1. Load the raw datasets WITHOUT applying the transform on-the-fly
+    raw_train_set = tonic.datasets.SHD(save_to=data_dir, train=True)
+    raw_test_set = tonic.datasets.SHD(save_to=data_dir, train=False)
+
+    # 2. Wrap sets in DiskCachedDataset so the CPU only bins timestamps ONCE!
+    cache_path_train = os.path.join(data_dir, f"cache_train_t{time_steps}")
+    cache_path_test = os.path.join(data_dir, f"cache_test_t{time_steps}")
+    os.makedirs(cache_path_train, exist_ok=True)
+    os.makedirs(cache_path_test, exist_ok=True)
+
+    train_set_official = tonic.DiskCachedDataset(
+        raw_train_set,
+        transform=frame_transform,
+        cache_path=cache_path_train
     )
-    test_set = tonic.datasets.SHD(
-        save_to=data_dir, train=False, transform=frame_transform
+    test_set = tonic.DiskCachedDataset(
+        raw_test_set,
+        transform=frame_transform,
+        cache_path=cache_path_test
     )
 
-    # 2. Split the Training set into Train/Validation
-    # We use a fixed seed for reproducibility.
+    # 3. Split the Training set into Train/Validation
     train_size = int(0.9 * len(train_set_official))
     val_size = len(train_set_official) - train_size
 
@@ -58,15 +73,19 @@ def get_shd_dataloaders(
         generator=torch.Generator().manual_seed(98)
     )
 
-    # 3. Create DataLoaders
-    # Pin_memory=True speeds up transfer to GPU.
+    # 4. Create DataLoaders
+    # Windows compatibility check to prevent multiprocessing worker crashes
+    is_windows = sys.platform.startswith('win')
+    use_persistent = (num_workers > 0) and not is_windows
+
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,  # Shuffle training data for model generalization
         collate_fn=_collate_fn,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=use_persistent
     )
 
     val_loader = DataLoader(
@@ -75,7 +94,8 @@ def get_shd_dataloaders(
         shuffle=False,
         collate_fn=_collate_fn,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=use_persistent
     )
 
     test_loader = DataLoader(
@@ -84,7 +104,8 @@ def get_shd_dataloaders(
         shuffle=False,
         collate_fn=_collate_fn,
         num_workers=num_workers,
-        pin_memory=True
+        pin_memory=True,
+        persistent_workers=use_persistent
     )
 
     return train_loader, val_loader, test_loader
@@ -116,6 +137,5 @@ def _collate_fn(batch):
     # Convert labels to long for loss calculation
     labels = torch.tensor(labels, dtype=torch.long)
 
-    return spikes, labels  # do we need here more parameters?
-
+    return spikes, labels
 
