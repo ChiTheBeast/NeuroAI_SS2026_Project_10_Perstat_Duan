@@ -5,13 +5,61 @@ import json
 import os
 import csv
 
-# Import your custom files
+# Import your custom modules
 from src.model.recurrent_SNN import RecurrentSNN
 from src.model.shd_dataset import get_shd_dataloaders
 from src.model.SHD_training_validation import train_model
-from src.model.plot_results import plot_experiment_comparison_curves, plot_peak_accuracy_bar, plot_accuracy_curve, \
+from src.model.plot_results import (
+    plot_experiment_comparison_curves,
+    plot_peak_accuracy_bar,
+    plot_accuracy_curve,
     plot_im_penalty_curve
+)
 
+# =====================================================================
+# 1. MASTER CONTROL PANEL (All Hyperparameters in One Spot!)
+# =====================================================================
+
+DATA_CONFIG = {
+    "data_dir": "./data",
+    "time_steps": 100,        # 100ms temporal resolution window
+    "batch_size": 256,        # Reduce to 128 if VRAM runs out
+    "num_workers": 8,         # 4 is optimal/safe for Windows multiprocessing
+}
+
+MODEL_CONFIG = {
+    "input_size": 700,        # SHD cochlear channels
+    "hidden_size": 128,       # Number of neurons per hidden layer
+    "n_classes": 20,          # Spoken digit classes (0-9 in English/German)
+    "tau_decay": 0.9,         # LIF membrane voltage decay (beta)
+    "v_th": 1.0,              # Spiking threshold
+    "surrogate": "superspike",# Surrogate gradient method ('superspike' or 'atan')
+    "alpha": 10.0,            # Surrogate gradient steepness parameter
+}
+
+TRAIN_CONFIG = {
+    "learning_rate": 1e-3,
+    "epochs": 100,            # Maximum training epochs
+    "patience": 10,           # Early stopping patience (epochs without improvement)
+    "sched_patience": 3,      # Learning rate decay patience
+    "sched_factor": 0.5,      # Learning rate decay multiplier
+    "target_accuracy": 85.0,  # Convergence speed benchmark target (%)
+}
+
+# The SWEEP MATRIX: All experimental variations to test sequentially
+SWEEP_SEEDS = [3129, 1337, 67, 5792, 9060]
+SWEEP_LAYERS = [1, 2, 3]
+
+EXPERIMENTS = [
+    {"name": "Non-Spiking",          "output_type": "non_spiking", "use_im_loss": False, "lambda_val": 0.0},
+    {"name": "Spiking",              "output_type": "spiking",     "use_im_loss": False, "lambda_val": 0.0},
+    {"name": "Spiking + IM (L=0.1)", "output_type": "spiking",     "use_im_loss": True,  "lambda_val": 0.1},
+    {"name": "Spiking + IM (L=2.0)", "output_type": "spiking",     "use_im_loss": True,  "lambda_val": 2.0}
+]
+
+# =====================================================================
+# 2. UTILITY FUNCTIONS
+# =====================================================================
 
 def set_all_seeds(seed):
     torch.manual_seed(seed)
@@ -21,6 +69,10 @@ def set_all_seeds(seed):
     torch.backends.cudnn.benchmark = False
 
 
+# =====================================================================
+# 3. MAIN EXECUTION ENGINE
+# =====================================================================
+
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Running on device: {device}")
@@ -28,73 +80,58 @@ def main():
     if torch.cuda.is_available():
         torch.set_float32_matmul_precision('high')
 
-    seeds = [3129, 1337, 67, 5792, 9060]
-    layer_configs = [1, 2, 3]
-
-    print("Initializing SHD Dataloaders... (This might take a moment to download/process)")
+    print("Initializing SHD Dataloaders...")
     train_loader, val_loader, test_loader = get_shd_dataloaders(
-        data_dir="./data",
-        time_steps=100,
-        batch_size=256,  # smaller batch size also possible
-        num_workers=8,  # Use 8 CPU cores to pre-fetch batches, so we use more CPU
+        data_dir=DATA_CONFIG["data_dir"],
+        time_steps=DATA_CONFIG["time_steps"],
+        batch_size=DATA_CONFIG["batch_size"],
+        num_workers=DATA_CONFIG["num_workers"],
     )
 
-    experiments = [
-        {"name": "Non-Spiking", "output_type": "non_spiking", "use_im_loss": False, "lambda_val": 0.0},
-        {"name": "Spiking", "output_type": "spiking", "use_im_loss": False, "lambda_val": 0.0},
-        {"name": "Spiking + IM (L=0.1)", "output_type": "spiking", "use_im_loss": True, "lambda_val": 0.1},
-        {"name": "Spiking + IM (L=2.0)", "output_type": "spiking", "use_im_loss": True, "lambda_val": 2.0}
-    ]
-
     master_log = {}
-
-    # --- NEW: Trackers for the Cross-Layer Plot ---
     cross_layer_im_means = {}
     cross_layer_im_stds = {}
 
-    for num_layers in layer_configs:
-        print(f"\n{'#' * 50}")
-        print(f"STARTING ARCHITECTURE: {num_layers} HIDDEN LAYER(S)")
-        print(f"{'#' * 50}")
+    for num_layers in SWEEP_LAYERS:
+        print(f"\n{'#' * 50}\nSTARTING ARCHITECTURE: {num_layers} HIDDEN LAYER(S)\n{'#' * 50}")
 
-        curve_data_for_plot = {}
-        peak_data_for_plot = {}
-        curve_std_for_plot = {}
-        peak_std_for_plot = {}
+        curve_data_for_plot, peak_data_for_plot = {}, {}
+        curve_std_for_plot, peak_std_for_plot = {}, {}
 
-        for exp in experiments:
+        for exp in EXPERIMENTS:
             exp_name = exp["name"]
             print(f"\n{'=' * 40}\nRunning Config: {exp_name} | Layers: {num_layers}\n{'=' * 40}")
 
-            all_test_accs = []
-            all_peak_val_accs = []
-            all_val_curves = []
+            all_test_accs, all_peak_val_accs, all_val_curves = [], [], []
+            best_seed_val, best_seed_history, best_seed_test_acc, best_seed_id = 0.0, None, 0.0, None
 
-            best_seed_val = 0.0
-            best_seed_history = None
-            best_seed_test_acc = 0.0
-            best_seed_id = None
-
-            for i, seed in enumerate(seeds):
-                print(f"--- Run {i + 1}/{len(seeds)} | Seed: {seed} ---")
+            for i, seed in enumerate(SWEEP_SEEDS):
+                print(f"--- Run {i + 1}/{len(SWEEP_SEEDS)} | Seed: {seed} ---")
                 set_all_seeds(seed)
 
+                # Initialize model cleanly using the Master Control Panel dictionaries
                 model = RecurrentSNN(
-                    input_size=700,
-                    hidden_size=128,
-                    n_classes=20,
+                    input_size=MODEL_CONFIG["input_size"],
+                    hidden_size=MODEL_CONFIG["hidden_size"],
+                    n_classes=MODEL_CONFIG["n_classes"],
                     num_layers=num_layers,
-                    tau_decay=0.9,
-                    v_th=1.0,
-                    surrogate="superspike",
+                    tau_decay=MODEL_CONFIG["tau_decay"],
+                    v_th=MODEL_CONFIG["v_th"],
+                    surrogate=MODEL_CONFIG["surrogate"],
                     output_type=exp["output_type"]
                 ).to(device)
 
-                optimizer = optim.Adam(model.parameters(), lr=1e-3)
-                scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='max', patience=3, factor=0.5)
+                optimizer = optim.Adam(model.parameters(), lr=TRAIN_CONFIG["learning_rate"])
+                scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+                    optimizer,
+                    mode='max',
+                    patience=TRAIN_CONFIG["sched_patience"],
+                    factor=TRAIN_CONFIG["sched_factor"]
+                )
 
                 model_save_path = f"results/best_model_L{num_layers}_{exp_name.replace(' ', '')}_seed{seed}.pth"
 
+                # Execute training loop driven entirely by TRAIN_CONFIG
                 history, report, best_val_acc = train_model(
                     model=model,
                     train_loader=train_loader,
@@ -103,122 +140,66 @@ def main():
                     optimizer=optimizer,
                     scheduler=scheduler,
                     device=device,
-                    epochs=100,
-                    patience=10,
+                    epochs=TRAIN_CONFIG["epochs"],
+                    patience=TRAIN_CONFIG["patience"],
                     save_path=model_save_path,
                     use_im_loss=exp["use_im_loss"],
                     lambda_im=exp["lambda_val"]
                 )
 
                 final_test_accuracy = report["Final Test Accuracy"]
-
                 all_test_accs.append(final_test_accuracy)
                 all_peak_val_accs.append(best_val_acc)
                 all_val_curves.append(history['val_acc'])
 
                 if best_val_acc > best_seed_val:
-                    best_seed_val = best_val_acc
-                    best_seed_history = history
-                    best_seed_test_acc = final_test_accuracy
-                    best_seed_id = seed
+                    best_seed_val, best_seed_history = best_val_acc, history
+                    best_seed_test_acc, best_seed_id = final_test_accuracy, seed
 
-            print(f"Generating detailed curve plots for the best seed ({best_seed_id})...")
+            # Plotting & Logging logic remains identical...
             base_filename = f"L{num_layers}_{exp_name.replace(' ', '')}_BestSeed{best_seed_id}"
-
-            plot_accuracy_curve(
-                train_acc_list=best_seed_history['train_acc'],
-                val_acc_list=best_seed_history['val_acc'],
-                test_acc=best_seed_test_acc,
-                save_path=f"results/curve_acc_{base_filename}.png"
-            )
+            plot_accuracy_curve(best_seed_history['train_acc'], best_seed_history['val_acc'], best_seed_test_acc, f"results/curve_acc_{base_filename}.png")
 
             if exp["use_im_loss"]:
-                plot_im_penalty_curve(
-                    im_loss_list=best_seed_history['reg_loss'],
-                    save_path=f"results/curve_im_penalty_{base_filename}.png"
-                )
+                plot_im_penalty_curve(best_seed_history['reg_loss'], f"results/curve_im_penalty_{base_filename}.png")
 
-            # Process Results for this Config (Mean and Std Dev)
-            mean_peak_val = np.mean(all_peak_val_accs)
-            std_peak_val = np.std(all_peak_val_accs)
-            peak_data_for_plot[exp_name] = mean_peak_val
-            peak_std_for_plot[exp_name] = std_peak_val
+            mean_peak_val, std_peak_val = np.mean(all_peak_val_accs), np.std(all_peak_val_accs)
+            peak_data_for_plot[exp_name], peak_std_for_plot[exp_name] = mean_peak_val, std_peak_val
 
-            max_epochs = max(len(curve) for curve in all_val_curves)
-            padded_curves = [curve + [curve[-1]] * (max_epochs - len(curve)) for curve in all_val_curves]
-
+            max_epochs = max(len(c) for c in all_val_curves)
+            padded_curves = [c + [c[-1]] * (max_epochs - len(c)) for c in all_val_curves]
             curve_data_for_plot[exp_name] = np.mean(padded_curves, axis=0).tolist()
             curve_std_for_plot[exp_name] = np.std(padded_curves, axis=0).tolist()
 
-            # --- NEW: Catch the IM (L=2.0) data for the Cross-Layer Plot ---
             if exp_name == "Spiking + IM (L=2.0)":
                 cross_layer_im_means[f"{num_layers} Layers"] = curve_data_for_plot[exp_name]
                 cross_layer_im_stds[f"{num_layers} Layers"] = curve_std_for_plot[exp_name]
 
             master_log[f"{num_layers}L_{exp_name}"] = {
-                "mean_test_acc": np.mean(all_test_accs),
-                "std_test_acc": np.std(all_test_accs),
-                "mean_val_acc": mean_peak_val,
-                "std_val_acc": std_peak_val,
+                "mean_test_acc": np.mean(all_test_accs), "std_test_acc": np.std(all_test_accs),
+                "mean_val_acc": mean_peak_val, "std_val_acc": std_peak_val,
                 "best_seed_used_for_plot": best_seed_id
             }
 
-        # --- 10. GENERATE AGGREGATED COMPARISON PLOTS ---
-        print(f"\nGenerating comparison plots for {num_layers} Layer(s)...")
-
-        plot_experiment_comparison_curves(
-            mean_dict=curve_data_for_plot,
-            std_dict=curve_std_for_plot,
-            save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png"
-        )
-
+        # Generate comparison plots...
+        plot_experiment_comparison_curves(curve_data_for_plot, curve_std_for_plot, save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png")
         lambda_curves = {k: v for k, v in curve_data_for_plot.items() if "IM" in k}
         lambda_stds = {k: v for k, v in curve_std_for_plot.items() if "IM" in k}
-        plot_experiment_comparison_curves(
-            mean_dict=lambda_curves,
-            std_dict=lambda_stds,
-            metric_name='IM Loss Validation Acc',
-            save_path=f"results/comparison_curve_{num_layers}_layers_LAMBDAS_ONLY.png"
-        )
+        plot_experiment_comparison_curves(lambda_curves, lambda_stds, metric_name='IM Loss Validation Acc', save_path=f"results/comparison_curve_{num_layers}_layers_LAMBDAS_ONLY.png")
+        plot_peak_accuracy_bar(peak_data_for_plot, peak_std_for_plot, save_path=f"results/peak_bar_{num_layers}_layers.png")
 
-        plot_peak_accuracy_bar(
-            peak_means=peak_data_for_plot,
-            peak_stds=peak_std_for_plot,
-            save_path=f"results/peak_bar_{num_layers}_layers.png"
-        )
+    plot_experiment_comparison_curves(cross_layer_im_means, cross_layer_im_stds, metric_name='IM (L=2.0) Accuracy by Depth', save_path='results/comparison_curve_cross_layer_IM.png')
 
-    # --- NEW: 11. GENERATE THE CROSS-LAYER PLOT ---
-    print("\nGenerating Cross-Layer Depth Comparison Plot...")
-    plot_experiment_comparison_curves(
-        mean_dict=cross_layer_im_means,
-        std_dict=cross_layer_im_stds,
-        metric_name='IM (L=2.0) Accuracy by Depth',
-        save_path='results/comparison_curve_cross_layer_IM.png'
-    )
-
-    # 12. Final Save (JSON)
     with open("results/final_master_experiment_results.json", "w") as f:
         json.dump(master_log, f, indent=4)
 
-    # 13. Final Save (CSV for Excel/Thesis)
-    csv_file = "results/final_master_summary_table.csv"
-    with open(csv_file, mode='w', newline='') as file:
+    with open("results/final_master_summary_table.csv", mode='w', newline='') as file:
         writer = csv.writer(file)
-        writer.writerow(
-            ["Configuration", "Mean Test Acc (%)", "Std Test Acc (%)", "Mean Val Acc (%)", "Std Val Acc (%)",
-             "Best Plot Seed"])
+        writer.writerow(["Configuration", "Mean Test Acc (%)", "Std Test Acc (%)", "Mean Val Acc (%)", "Std Val Acc (%)", "Best Plot Seed"])
         for config, stats in master_log.items():
-            writer.writerow([
-                config,
-                f"{stats['mean_test_acc']:.2f}",
-                f"{stats['std_test_acc']:.2f}",
-                f"{stats['mean_val_acc']:.2f}",
-                f"{stats['std_val_acc']:.2f}",
-                stats['best_seed_used_for_plot']
-            ])
+            writer.writerow([config, f"{stats['mean_test_acc']:.2f}", f"{stats['std_test_acc']:.2f}", f"{stats['mean_val_acc']:.2f}", f"{stats['std_val_acc']:.2f}", stats['best_seed_used_for_plot']])
 
-    print("\nAll experiments finished. Results safely stored in /results folder!")
-
+    print("\nAll experiments finished safely!")
 
 if __name__ == "__main__":
     os.makedirs("results", exist_ok=True)

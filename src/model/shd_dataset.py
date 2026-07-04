@@ -12,9 +12,9 @@ N_CLASSES = 20  # 20 classes of German/English spoken digits (0-9)
 
 def get_shd_dataloaders(
         data_dir: str = "./data",
-        time_steps: int = 100,  # 100 ms
+        time_steps: int = 100,  # 100 ms - are we sure that is what it means
         batch_size: int = 256,  # 128 if 256 does not work
-        num_workers: int = 4,   # 4 is safer and faster on Windows multi-processing
+        num_workers: int = 8,   # change to 4 if it is too many
 ):
     """
     Downloads and prepares SHD DataLoaders using the official dataset split.
@@ -42,7 +42,7 @@ def get_shd_dataloaders(
         n_time_bins=time_steps,
     )
 
-    # 1. Load the raw datasets WITHOUT applying the transform on-the-fly
+    # 1. Load the raw datasets WITHOUT applying the transform on-the-fly - downloads
     raw_train_set = tonic.datasets.SHD(save_to=data_dir, train=True)
     raw_test_set = tonic.datasets.SHD(save_to=data_dir, train=False)
 

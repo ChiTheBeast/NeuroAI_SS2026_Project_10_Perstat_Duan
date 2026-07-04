@@ -1,6 +1,5 @@
-import torch
 import torch.nn as nn
-from src.baseline.surrogate_gradient import SpikingActivation
+from src.surrogate_gradient import SpikingActivation
 
 
 class LIFNeuron(nn.Module):
