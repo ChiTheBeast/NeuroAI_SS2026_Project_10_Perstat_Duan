@@ -24,17 +24,17 @@ DATA_CONFIG = {
     "data_dir": "./data",
     "time_steps": 100,        # 100ms temporal resolution window
     "batch_size": 256,        # Reduce to 128 if VRAM runs out
-    "num_workers": 8,         # 4 is optimal/safe for Windows multiprocessing
+    "num_workers": 4,         # 4 is optimal/safe for Windows multiprocessing
 }
 
 MODEL_CONFIG = {
-    "input_size": 700,        # SHD cochlear channels
-    "hidden_size": 128,       # Number of neurons per hidden layer
-    "n_classes": 20,          # Spoken digit classes (0-9 in English/German)
-    "tau_decay": 0.9,         # LIF membrane voltage decay (beta)
-    "v_th": 1.0,              # Spiking threshold
-    "surrogate": "superspike",# Surrogate gradient method ('superspike' or 'atan')
-    "alpha": 10.0,            # Surrogate gradient steepness parameter
+    "input_size": 700,          # SHD (simulated cochlear) channels
+    "hidden_size": 128,         # Number of neurons per hidden layer
+    "n_classes": 20,            # Spoken digit classes (0-9 in English/German)
+    "tau_decay": 0.9,           # LIF membrane voltage decay (tau/beta)
+    "v_th": 1.0,                # Spiking threshold
+    "surrogate": "superspike",  # Surrogate gradient method ('superspike' or 'atan'), used mostly Superspike
+    "alpha": 10.0,              # Surrogate gradient steepness parameter
 }
 
 TRAIN_CONFIG = {

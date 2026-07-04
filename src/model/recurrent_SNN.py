@@ -8,16 +8,16 @@ sequential data (such as the 700-channel Spiking Heidelberg Digits dataset).
 Capabilities & Core Technical Features:
   1. Dynamic Depth Control: Supports instant scaling between 1, 2, or 3+ hidden 
      recurrent layers via the `num_layers` parameter without code alteration.
-  2. Integrated Temporal States: Fully handles state tracking across time ($T$). Each 
+  2. Integrated Temporal States: Fully handles state tracking across time (T). Each
      hidden layer possesses distinct feedforward and recurrent dense transformations.
-  3. Strict Binary Spiking Boundaries: Leverages the custom `SpikingActivation` 
-     surrogate gradient mechanics to compute non-differentiable step functions 
+  3. Strict Binary Spiking Boundaries: Leverages the custom `SpikingActivation`
+     surrogate gradient mechanics to compute non-differentiable step functions
      during forward execution while enabling backwards optimization.
-  4. Dual Readout Topology: Supports continuous logit integration (bypassed output layer 
-     LIF dynamics) or temporal binary spike frequency counting (active output layer LIF dynamics).
-  5. Dense Evaluation Extraction: Returns granular tracking variables for all hidden 
-     membrane potentials and binary firing profiles across every discrete layer and 
-     timestep, facilitating seamless integration with external multi-layer 
+  4. Dual Readout Topology: Supports continuous Leaky Integrator (LI) dynamics (bypassed output
+     layer threshold/reset) or temporal binary spike frequency counting (active LIF dynamics).
+  5. Dense Evaluation Extraction: Returns granular tracking variables for all hidden
+     membrane potentials and binary firing profiles across every discrete layer and
+     timestep, facilitating seamless integration with external multi-layer
      Information Maximization Losses (IM-Loss) and network energy sparsity tracking.
 """
 
@@ -133,10 +133,13 @@ class RecurrentSNN(nn.Module):
             i_o = self.fc_out(s_h[-1])
 
             if self.output_type == "spiking":
+                # Leaky Integrate-and-Fire (LIF): Applies decay, checks threshold, fires spikes, and resets
                 s_o, mem_o = self.lif_out(i_o, mem_o, s_o)
                 out_list.append(s_o)
             else:
-                logit_accum = logit_accum + i_o
+                # Leaky Integrator (LI): Applies exact membrane decay tau as LIF neurons,
+                # but omits the firing threshold check and reset mechanism entirely!
+                logit_accum = (self.lif_out.tau_decay * logit_accum) + i_o
 
         # Format final prediction matrices
         if self.output_type == "spiking":
