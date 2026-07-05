@@ -1,12 +1,12 @@
 """
 Multi-Layer Recurrent Spiking Neural Network (RSNN) Module for Sequence Processing
 
-This module provides a parameterized, deep Recurrent Spiking Neural Network architecture 
-specifically designed to process high-dimensional spatio-temporal or neuromorphic 
-sequential data (such as the 700-channel Spiking Heidelberg Digits dataset). 
+This module provides a parameterized, deep Recurrent Spiking Neural Network architecture
+specifically designed to process high-dimensional spatio-temporal or neuromorphic
+sequential data (such as the 700-channel Spiking Heidelberg Digits dataset).
 
 Capabilities & Core Technical Features:
-  1. Dynamic Depth Control: Supports instant scaling between 1, 2, or 3+ hidden 
+  1. Dynamic Depth Control: Supports instant scaling between 1, 2, or 3+ hidden
      recurrent layers via the `num_layers` parameter without code alteration.
   2. Integrated Temporal States: Fully handles state tracking across time (T). Each
      hidden layer possesses distinct feedforward and recurrent dense transformations.
@@ -34,7 +34,8 @@ class RecurrentSNN(nn.Module):
             hidden_size: int = 128,
             n_classes: int = 20,
             num_layers: int = 1,
-            tau_decay: float = 0.9,
+            tau_decay: float = 0.80,  # Decay exclusively for hidden LIF feature detectors
+            tau_out_decay: float = 0.95,  # Slower decay for output integration (LIF or LI)
             v_th: float = 1.0,
             surrogate: str = "superspike",
             output_type: str = "spiking",
@@ -47,7 +48,8 @@ class RecurrentSNN(nn.Module):
             hidden_size (int): Structural width of each hidden recurrent layer.
             n_classes (int): Cardinality of target label dimensions.
             num_layers (int): Integer toggling total hidden state stacking depth.
-            tau_decay (float): Passive sub-threshold membrane decay constant (beta).
+            tau_decay (float): Passive sub-threshold membrane decay constant for hidden layers.
+            tau_out_decay (float): Passive membrane decay constant for the readout layer.
             v_th (float): Voltage baseline limit triggering discrete spike emissions.
             surrogate (str): Label index dictating the surrogate derivative method.
             output_type (str): Operational mode for the final readout ('spiking' or 'non_spiking').
@@ -73,13 +75,14 @@ class RecurrentSNN(nn.Module):
             nn.init.orthogonal_(rec_layer.weight)
             self.rec_layers.append(rec_layer)
 
-            # Updated parameter names to match our custom LIFNeuron (tau_decay, v_th, surrogate_method)
+            # Assign hidden decay parameter specifically to hidden layers
             self.lif_layers.append(LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate))
             in_features = hidden_size
 
         self.fc_out = nn.Linear(hidden_size, n_classes)
-        # Updated parameter names to match our custom LIFNeuron
-        self.lif_out = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
+
+        # Assign independent output decay parameter specifically to readout layer
+        self.lif_out = LIFNeuron(tau_decay=tau_out_decay, v_th=v_th, surrogate_method=surrogate)
 
     def forward(self, x: torch.Tensor, return_metrics: bool = False):
         """
@@ -121,9 +124,6 @@ class RecurrentSNN(nn.Module):
                 s_h[l], mem_h[l] = self.lif_layers[l](i_h, mem_h[l], s_h[l])
 
                 if return_metrics:
-                    # OPTIMIZED: Appended directly without redundant .clone() allocations!
-                    # Because LIFNeuron outputs fresh tensor instances at each step t,
-                    # appending directly preserves autograd graph integrity at 5x speed.
                     all_hidden_mems[l].append(mem_h[l])
                     all_hidden_spikes[l].append(s_h[l])
 
@@ -133,12 +133,11 @@ class RecurrentSNN(nn.Module):
             i_o = self.fc_out(s_h[-1])
 
             if self.output_type == "spiking":
-                # Leaky Integrate-and-Fire (LIF): Applies decay, checks threshold, fires spikes, and resets
+                # Uses tau_out_decay assigned to self.lif_out
                 s_o, mem_o = self.lif_out(i_o, mem_o, s_o)
                 out_list.append(s_o)
             else:
-                # Leaky Integrator (LI): Applies exact membrane decay tau as LIF neurons,
-                # but omits the firing threshold check and reset mechanism entirely!
+                # Uses self.lif_out.tau_decay (which is initialized with tau_out_decay)
                 logit_accum = (self.lif_out.tau_decay * logit_accum) + i_o
 
         # Format final prediction matrices
@@ -160,8 +159,15 @@ if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Target Execution Device: {device}")
 
-    # Example initialization of a 3-layer configuration
-    model = RecurrentSNN(input_size=700, hidden_size=128, n_classes=20, num_layers=3).to(device)
+    # Example initialization with independent decay tracks
+    model = RecurrentSNN(
+        input_size=700,
+        hidden_size=128,
+        n_classes=20,
+        num_layers=3,
+        tau_decay=0.80,  # Hidden layers integrate fast
+        tau_out_decay=0.95  # Output layer accumulates slowly
+    ).to(device)
 
     T, B = 100, 32
     dummy_input = torch.zeros(T, B, 700, device=device)
