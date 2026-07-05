@@ -40,7 +40,7 @@ class RecurrentSNN(nn.Module):
             output_type: str = "spiking",
     ):
         """
-        Initializes the structural sub-components of the multi-layer recurrent network.
+        Initializes the structural subcomponents of the multi-layer recurrent network.
 
         Args:
             input_size (int): Number of parallel input features/cochlear channels.
