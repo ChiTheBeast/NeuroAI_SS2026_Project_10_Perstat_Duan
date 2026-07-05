@@ -11,6 +11,8 @@ and SNN-specific visualizations using matplotlib and snnTorch.
 5. Membrane Traces — visual proof of LIF dynamics (snnTorch)
 """
 
+import matplotlib
+matplotlib.use('Agg')  # MUST be called before importing pyplot!
 import matplotlib.pyplot as plt
 import os
 import numpy as np  # Added for standard deviation array math
