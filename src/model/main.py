@@ -27,14 +27,16 @@ DATA_CONFIG = {
     "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
     "batch_size": 256,  # Reduce to 128 if VRAM runs out
     "num_workers": 4,  # Optimal/safe for Windows multiprocessing
+    "reset_cache": False,     # Set to True ONCE if you modify preprocessing/transforms!
+
 }
 
 MODEL_CONFIG = {
     "input_size": 700,  # SHD (cochlear channels)
-    "hidden_size": 128,  # Neurons per hidden layer
+    "hidden_size": 128,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
     "tau_decay": 0.80,  # Fast hidden feature detector decay (~45ms window)
-    "tau_out_decay": 0.98,  # Slow output integration decay (~200ms window) - maybe change to 0.98 instead?
+    "tau_out_decay": 0.98,  # Slow output integration decay - maybe change to 0.95 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
@@ -90,6 +92,7 @@ def main():
         time_steps=DATA_CONFIG["time_steps"],
         batch_size=DATA_CONFIG["batch_size"],
         num_workers=DATA_CONFIG["num_workers"],
+        reset_cache=DATA_CONFIG["reset_cache"],
     )
 
     master_log = {}
