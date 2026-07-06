@@ -1,3 +1,6 @@
+# convergence speed
+# test accuracy for the 3 different experiments for each layer so one plot layer 1, one for layer 2 etc.
+
 """
 Visualization Utility
 =====================

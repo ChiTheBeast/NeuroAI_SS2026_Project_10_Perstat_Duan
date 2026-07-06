@@ -12,9 +12,9 @@ N_CLASSES = 20  # 20 classes of German/English spoken digits (0-9)
 
 def get_shd_dataloaders(
         data_dir: str = "./data",
-        time_steps: int = 100,  # 100 ms - are we sure that is what it means
+        time_steps: int = 100,  # 10 ms - bcs one single sample is 1000 ms long, 1000/100 = 10
         batch_size: int = 256,  # 128 if 256 does not work
-        num_workers: int = 8,   # change to 4 if it is too many
+        num_workers: int = 4,
 ):
     """
     Downloads and prepares SHD DataLoaders using the official dataset split.
@@ -70,7 +70,7 @@ def get_shd_dataloaders(
     train_dataset, val_dataset = random_split(
         train_set_official,
         [train_size, val_size],
-        generator=torch.Generator().manual_seed(98)
+        generator=torch.Generator().manual_seed(98)  # seed for splitting the training data set into validation + train
     )
 
     # 4. Create DataLoaders

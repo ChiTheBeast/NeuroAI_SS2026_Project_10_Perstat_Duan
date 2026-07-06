@@ -17,33 +17,34 @@ from src.model.plot_results import (
 )
 
 # =====================================================================
-# 1. MASTER CONTROL PANEL (All Hyperparameters in One Spot!)
+# 1. MASTER CONTROL PANEL (Single Source of Truth)
 # =====================================================================
 
 DATA_CONFIG = {
     "data_dir": "./data",
-    "time_steps": 100,        # 100ms temporal resolution window
+    "time_steps": 100,        # 100ms temporal resolution window (10ms bins)
     "batch_size": 256,        # Reduce to 128 if VRAM runs out
-    "num_workers": 4,         # 4 is optimal/safe for Windows multiprocessing
+    "num_workers": 4,         # Optimal/safe for Windows multiprocessing
 }
 
 MODEL_CONFIG = {
-    "input_size": 700,          # SHD (simulated cochlear) channels
-    "hidden_size": 128,         # Number of neurons per hidden layer
-    "n_classes": 20,            # Spoken digit classes (0-9 in English/German)
-    "tau_decay": 0.9,           # LIF membrane voltage decay (tau/beta)
-    "v_th": 1.0,                # Spiking threshold
-    "surrogate": "superspike",  # Surrogate gradient method ('superspike' or 'atan'), used mostly Superspike
+    "input_size": 700,          # SHD (cochlear channels)
+    "hidden_size": 128,         # Neurons per hidden layer
+    "n_classes": 20,            # Spoken digit classes (0-9 English/German)
+    "tau_decay": 0.80,          # Fast hidden feature detector decay (~45ms window)
+    "tau_out_decay": 0.95,      # Slow output integration decay (~200ms window)
+    "v_th": 1.0,                # Spiking firing threshold
+    "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,              # Surrogate gradient steepness parameter
 }
 
 TRAIN_CONFIG = {
     "learning_rate": 1e-3,
     "epochs": 100,            # Maximum training epochs
-    "patience": 10,           # Early stopping patience (epochs without improvement)
+    "patience": 10,           # Early stopping patience
     "sched_patience": 3,      # Learning rate decay patience
     "sched_factor": 0.5,      # Learning rate decay multiplier
-    "target_accuracy": 85.0,  # Convergence speed benchmark target (%)
+    "target_accuracy": 65.0,  # Convergence speed benchmark target (%)
 }
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
@@ -109,15 +110,17 @@ def main():
                 print(f"--- Run {i + 1}/{len(SWEEP_SEEDS)} | Seed: {seed} ---")
                 set_all_seeds(seed)
 
-                # Initialize model cleanly using the Master Control Panel dictionaries
+                # Explicitly inject ALL hyperparameters into the zero-default RSNN module
                 model = RecurrentSNN(
                     input_size=MODEL_CONFIG["input_size"],
                     hidden_size=MODEL_CONFIG["hidden_size"],
                     n_classes=MODEL_CONFIG["n_classes"],
                     num_layers=num_layers,
                     tau_decay=MODEL_CONFIG["tau_decay"],
+                    tau_out_decay=MODEL_CONFIG["tau_out_decay"],  # Fully wired!
                     v_th=MODEL_CONFIG["v_th"],
                     surrogate=MODEL_CONFIG["surrogate"],
+                    alpha=MODEL_CONFIG["alpha"],                  # Fully wired!
                     output_type=exp["output_type"]
                 ).to(device)
 
@@ -131,7 +134,7 @@ def main():
 
                 model_save_path = f"results/best_model_L{num_layers}_{exp_name.replace(' ', '')}_seed{seed}.pth"
 
-                # Execute training loop driven entirely by TRAIN_CONFIG
+                # Explicitly inject target convergence threshold into zero-default training engine
                 history, report, best_val_acc = train_model(
                     model=model,
                     train_loader=train_loader,
@@ -142,6 +145,7 @@ def main():
                     device=device,
                     epochs=TRAIN_CONFIG["epochs"],
                     patience=TRAIN_CONFIG["patience"],
+                    target_accuracy=TRAIN_CONFIG["target_accuracy"],  # Fully wired!
                     save_path=model_save_path,
                     use_im_loss=exp["use_im_loss"],
                     lambda_im=exp["lambda_val"]
@@ -156,7 +160,7 @@ def main():
                     best_seed_val, best_seed_history = best_val_acc, history
                     best_seed_test_acc, best_seed_id = final_test_accuracy, seed
 
-            # Plotting & Logging logic remains identical...
+            # Plotting & Logging logic
             base_filename = f"L{num_layers}_{exp_name.replace(' ', '')}_BestSeed{best_seed_id}"
             plot_accuracy_curve(best_seed_history['train_acc'], best_seed_history['val_acc'], best_seed_test_acc, f"results/curve_acc_{base_filename}.png")
 
@@ -181,7 +185,7 @@ def main():
                 "best_seed_used_for_plot": best_seed_id
             }
 
-        # Generate comparison plots...
+        # Generate comparison plots
         plot_experiment_comparison_curves(curve_data_for_plot, curve_std_for_plot, save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png")
         lambda_curves = {k: v for k, v in curve_data_for_plot.items() if "IM" in k}
         lambda_stds = {k: v for k, v in curve_std_for_plot.items() if "IM" in k}

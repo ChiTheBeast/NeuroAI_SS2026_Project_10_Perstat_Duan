@@ -1,24 +1,21 @@
 """
 Multi-Layer Recurrent Spiking Neural Network (RSNN) Module for Sequence Processing
 
-This module provides a parameterized, deep Recurrent Spiking Neural Network architecture
-specifically designed to process high-dimensional spatio-temporal or neuromorphic
-sequential data (such as the 700-channel Spiking Heidelberg Digits dataset).
+This module provides a deep Recurrent Spiking Neural Network architecture specifically
+designed to process high-dimensional spatio-temporal sequential data such as the
+700-channel Spiking Heidelberg Digits (SHD) dataset.
 
 Capabilities & Core Technical Features:
   1. Dynamic Depth Control: Supports instant scaling between 1, 2, or 3+ hidden
      recurrent layers via the `num_layers` parameter without code alteration.
-  2. Integrated Temporal States: Fully handles state tracking across time (T). Each
-     hidden layer possesses distinct feedforward and recurrent dense transformations.
-  3. Strict Binary Spiking Boundaries: Leverages the custom `SpikingActivation`
-     surrogate gradient mechanics to compute non-differentiable step functions
-     during forward execution while enabling backwards optimization.
+  2. Heterogeneous Temporal Dynamics: Enforces distinct integration timescales by separating
+     hidden feature detector decays (`tau_decay`) from output accumulator decays (`tau_out_decay`).
+  3. Strict Binary Spiking Boundaries: Leverages `SpikingActivation` surrogate gradient
+     mechanics to compute non-differentiable step functions during forward execution.
   4. Dual Readout Topology: Supports continuous Leaky Integrator (LI) dynamics (bypassed output
      layer threshold/reset) or temporal binary spike frequency counting (active LIF dynamics).
   5. Dense Evaluation Extraction: Returns granular tracking variables for all hidden
-     membrane potentials and binary firing profiles across every discrete layer and
-     timestep, facilitating seamless integration with external multi-layer
-     Information Maximization Losses (IM-Loss) and network energy sparsity tracking.
+     membrane potentials and binary firing profiles across every discrete layer and timestep.
 """
 
 import torch
@@ -30,117 +27,120 @@ from src.surrogate_gradient import SpikingActivation
 class RecurrentSNN(nn.Module):
     def __init__(
             self,
-            input_size: int = 700,
-            hidden_size: int = 128,
-            n_classes: int = 20,
-            num_layers: int = 1,
-            tau_decay: float = 0.80,  # Decay exclusively for hidden LIF feature detectors
-            tau_out_decay: float = 0.95,  # Slower decay for output integration (LIF or LI)
-            v_th: float = 1.0,
-            surrogate: str = "superspike",
-            output_type: str = "spiking",
+            input_size: int,       # Required: Parallel input features / cochlear channels
+            hidden_size: int,      # Required: Structural width of hidden recurrent layers
+            n_classes: int,        # Required: Cardinality of classification targets
+            num_layers: int,       # Required: Total hidden state stacking depth
+            tau_decay: float,      # Required: Hidden layer LIF integration decay (beta)
+            tau_out_decay: float,  # Required: Output layer integration decay (LIF or LI)
+            v_th: float,           # Required: Voltage threshold triggering discrete spikes
+            surrogate: str,        # Required: Identifier for surrogate derivative method
+            alpha: float,          # Required: Steepness parameter for surrogate slope
+            output_type: str,      # Required: Operational mode ('spiking' or 'non_spiking')
     ):
         """
-        Initializes the structural subcomponents of the multi-layer recurrent network.
-
-        Args:
-            input_size (int): Number of parallel input features/cochlear channels.
-            hidden_size (int): Structural width of each hidden recurrent layer.
-            n_classes (int): Cardinality of target label dimensions.
-            num_layers (int): Integer toggling total hidden state stacking depth.
-            tau_decay (float): Passive sub-threshold membrane decay constant for hidden layers.
-            tau_out_decay (float): Passive membrane decay constant for the readout layer.
-            v_th (float): Voltage baseline limit triggering discrete spike emissions.
-            surrogate (str): Label index dictating the surrogate derivative method.
-            output_type (str): Operational mode for the final readout ('spiking' or 'non_spiking').
+        Initializes the multi-layer recurrent architecture. Stripped of all defaults to ensure
+        strict dependency injection from the master configuration script.
         """
         super().__init__()
         self.num_layers = num_layers
         self.hidden_size = hidden_size
         self.output_type = output_type
+        self.v_th = v_th  # Exposed publicly for downstream IM-Loss target synchronization
 
-        # Instantiate localized surrogate function instance
-        self.spike_fn = SpikingActivation(method=surrogate, alpha=10.0)
+        # Instantiate localized surrogate function instance with global alpha steepness
+        self.spike_fn = SpikingActivation(method=surrogate, alpha=alpha)
 
-        # Sequential matrix tracking for feedforward and recurrent pipelines
+        # Sequential matrix tracking lists for feedforward, recurrent, and LIF mechanics
         self.fc_layers = nn.ModuleList()
         self.rec_layers = nn.ModuleList()
         self.lif_layers = nn.ModuleList()
 
         in_features = input_size
         for i in range(num_layers):
+            # Affine feedforward projection matrix: W_in * x(t)
             self.fc_layers.append(nn.Linear(in_features, hidden_size))
 
+            # Affine recurrent projection matrix: W_rec * s(t-1) (Initialized orthogonally for stability)
             rec_layer = nn.Linear(hidden_size, hidden_size, bias=False)
             nn.init.orthogonal_(rec_layer.weight)
             self.rec_layers.append(rec_layer)
 
-            # Assign hidden decay parameter specifically to hidden layers
-            self.lif_layers.append(LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate))
+            # Hidden feature detectors explicitly inherit the fast hidden decay (tau_decay)
+            self.lif_layers.append(
+                LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate, alpha=alpha)
+            )
             in_features = hidden_size
 
+        # Final readout classification projection matrix
         self.fc_out = nn.Linear(hidden_size, n_classes)
 
-        # Assign independent output decay parameter specifically to readout layer
-        self.lif_out = LIFNeuron(tau_decay=tau_out_decay, v_th=v_th, surrogate_method=surrogate)
+        # Output integrator explicitly inherits the slower output decay (tau_out_decay)
+        # Guarantees identical temporal memory windows between Spiking and Non-Spiking baselines!
+        self.lif_out = LIFNeuron(
+            tau_decay=tau_out_decay, v_th=v_th, surrogate_method=surrogate, alpha=alpha
+        )
 
     def forward(self, x: torch.Tensor, return_metrics: bool = False):
         """
-        Executes sequential unrolling of input feature matrices over the temporal dimension.
+        Executes sequential unrolling of input feature matrices over the temporal dimension T.
 
         Args:
             x (Tensor): Binary event tensor formatted as [Time, Batch, Input_Features].
-            return_metrics (bool): Boolean flag controlling deep diagnostic tensor tracking.
+            return_metrics (bool): Flag controlling diagnostic tensor extraction for IM-Loss/sparsity.
 
         Returns:
-            Tensor: Prediction outputs shaped as [Time, Batch, Classes] if output_type is 'spiking',
-                    or [Batch, Classes] if output_type is 'non_spiking'.
-            List[Tensor] (Optional): Timestep-stacked hidden layer membrane states for IM-loss evaluation.
-            List[Tensor] (Optional): Timestep-stacked hidden layer binary spike activations for energy metric profiling.
+            Tensor: Prediction tensor shaped [Time, Batch, Classes] (spiking) or [Batch, Classes] (non_spiking).
+            List[Tensor] (Optional): Timestep-stacked hidden membrane potentials [L][T, B, Hidden].
+            List[Tensor] (Optional): Timestep-stacked hidden binary firing activations [L][T, B, Hidden].
         """
         T, B, _ = x.shape
 
-        # Initialize internal state memories across all stacked dimensions
+        # Initialize internal recurrent hidden state memories to zero across all stacked layers
         s_h = [torch.zeros(B, self.hidden_size, device=x.device) for _ in range(self.num_layers)]
         mem_h = [torch.zeros(B, self.hidden_size, device=x.device) for _ in range(self.num_layers)]
 
+        # Initialize output classification memories
         mem_o = torch.zeros(B, self.fc_out.out_features, device=x.device)
         s_o = torch.zeros(B, self.fc_out.out_features, device=x.device)
 
         out_list = []
         logit_accum = torch.zeros(B, self.fc_out.out_features, device=x.device)
 
-        # Microscopic execution metric buffers
+        # Microscopic diagnostic metric storage buffers
         all_hidden_mems = [[] for _ in range(self.num_layers)]
         all_hidden_spikes = [[] for _ in range(self.num_layers)]
 
-        # Iterate sequentially through independent time frames
+        # Step-by-step temporal execution loop
         for t in range(T):
             current_input = x[t]
 
-            # Propagate values vertically through the layered hierarchy
+            # Propagate values vertically through the stacked hidden hierarchy
             for l in range(self.num_layers):
+                # Combine feedforward input drive with recurrent feedback from previous step
                 i_h = self.fc_layers[l](current_input) + self.rec_layers[l](s_h[l])
                 s_h[l], mem_h[l] = self.lif_layers[l](i_h, mem_h[l], s_h[l])
 
                 if return_metrics:
+                    # Append tensors directly without cloning to preserve autograd graph integrity
                     all_hidden_mems[l].append(mem_h[l])
                     all_hidden_spikes[l].append(s_h[l])
 
                 current_input = s_h[l]
 
-            # Compute classification layer updates
+            # Compute classification layer input drive from top hidden layer
             i_o = self.fc_out(s_h[-1])
 
             if self.output_type == "spiking":
-                # Uses tau_out_decay assigned to self.lif_out
+                # Spiking Readout: Applies output decay, checks threshold, fires spikes, and resets
                 s_o, mem_o = self.lif_out(i_o, mem_o, s_o)
                 out_list.append(s_o)
             else:
-                # Uses self.lif_out.tau_decay (which is initialized with tau_out_decay)
+                # Non-Spiking Readout (Leaky Integrator): Applies identical output decay (tau_out_decay)
+                # but completely bypasses firing threshold checks and hard reset mechanics.
                 logit_accum = (self.lif_out.tau_decay * logit_accum) + i_o
 
-        # Format final prediction matrices
+        # Format output tensor based on readout architecture
         if self.output_type == "spiking":
             out = torch.stack(out_list, dim=0)
         else:
@@ -152,32 +152,4 @@ class RecurrentSNN(nn.Module):
             return out, stacked_mems, stacked_spikes
 
         return out
-
-
-if __name__ == "__main__":
-    # Internal execution sanity check
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Target Execution Device: {device}")
-
-    # Example initialization with independent decay tracks
-    model = RecurrentSNN(
-        input_size=700,
-        hidden_size=128,
-        n_classes=20,
-        num_layers=3,
-        tau_decay=0.80,  # Hidden layers integrate fast
-        tau_out_decay=0.95  # Output layer accumulates slowly
-    ).to(device)
-
-    T, B = 100, 32
-    dummy_input = torch.zeros(T, B, 700, device=device)
-    dummy_input[15, :, 100] = 1.0
-
-    out, mems, spikes = model(dummy_input, return_metrics=True)
-
-    print("\n--- Structural Outputs Verified ---")
-    print(f"Prediction Tensor Shape  : {out.shape}")
-    print(f"Extracted Hidden Layers  : {len(mems)}")
-    print(f"Layer 1 Membrane Matrix  : {mems[0].shape} [T, B, Hidden]")
-    print(f"Layer 3 Spike Activity Matrix : {spikes[2].shape} [T, B, Hidden]")
 
