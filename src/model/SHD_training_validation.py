@@ -31,21 +31,21 @@ def apply_temporal_jitter(spikes: torch.Tensor, max_shift: int = 2) -> torch.Ten
 
 
 def train_model(
-        model,            # Required: Instantiated RSNN model
-        train_loader,     # Required: PyTorch DataLoader for training set
-        val_loader,       # Required: PyTorch DataLoader for validation set
-        test_loader,      # Required: PyTorch DataLoader for held-out test set
-        optimizer,        # Required: PyTorch Optimizer instance
-        scheduler,        # Required: Learning rate scheduler instance
-        device,           # Required: Target hardware device ('cuda' or 'cpu')
-        epochs: int,      # Required: Maximum number of training epochs
-        patience: int,    # Required: Early stopping patience limit
+        model,                   # Required: Instantiated RSNN model
+        train_loader,            # Required: PyTorch DataLoader for training set
+        val_loader,              # Required: PyTorch DataLoader for validation set
+        test_loader,             # Required: PyTorch DataLoader for held-out test set
+        optimizer,               # Required: PyTorch Optimizer instance
+        scheduler,               # Required: Learning rate scheduler instance
+        device,                  # Required: Target hardware device ('cuda' or 'cpu')
+        epochs: int,             # Required: Maximum number of training epochs
+        patience: int,           # Required: Early stopping patience limit
         target_accuracy: float,  # Required: Target benchmark convergence threshold (%)
         use_im_loss: bool,       # Required: Toggle for Information Maximization regularization
         lambda_im: float,        # Required: Penalty weighting coefficient for IM-Loss
         save_path: str = "best_model.pth",  # Allowed Operational Default: Disk destination
-        jitter_steps: int = 2,              # NEW: Max bins to shift (2 steps = +/- 20ms window)
-        jitter_prob: float = 0.6            # NEW: 60% probability to apply jitter per training batch
+        jitter_steps: int = 2,   # Max bins to shift (2 steps = +/- 20ms window), change this so the value is in main
+        jitter_prob: float = 0.6  # 60% probability to apply jitter per training batch
 ):
     """
     Executes the complete training, validation, early stopping, and final benchmarking lifecycle.

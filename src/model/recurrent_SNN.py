@@ -12,9 +12,11 @@ Capabilities & Core Technical Features:
      hidden feature detector decays (`tau_decay`) from output accumulator decays (`tau_out_decay`).
   3. Strict Binary Spiking Boundaries: Leverages `SpikingActivation` surrogate gradient
      mechanics to compute non-differentiable step functions during forward execution.
-  4. Dual Readout Topology: Supports continuous Leaky Integrator (LI) dynamics (bypassed output
+  4. Spatial Channel Regularization: Incorporates per-layer spatial dropout to prevent
+     bottleneck co-adaptation and speaker-identity pitch memorization.
+  5. Dual Readout Topology: Supports continuous Leaky Integrator (LI) dynamics (bypassed output
      layer threshold/reset) or temporal binary spike frequency counting (active LIF dynamics).
-  5. Dense Evaluation Extraction: Returns granular tracking variables for all hidden
+  6. Dense Evaluation Extraction: Returns granular tracking variables for all hidden
      membrane potentials and binary firing profiles across every discrete layer and timestep.
 """
 
@@ -37,6 +39,7 @@ class RecurrentSNN(nn.Module):
             surrogate: str,        # Required: Identifier for surrogate derivative method
             alpha: float,          # Required: Steepness parameter for surrogate slope
             output_type: str,      # Required: Operational mode ('spiking' or 'non_spiking')
+            spatial_dropout: float # Required: Channel dropout probability (e.g. 0.15)
     ):
         """
         Initializes the multi-layer recurrent architecture. Stripped of all defaults to ensure
@@ -51,10 +54,11 @@ class RecurrentSNN(nn.Module):
         # Instantiate localized surrogate function instance with global alpha steepness
         self.spike_fn = SpikingActivation(method=surrogate, alpha=alpha)
 
-        # Sequential matrix tracking lists for feedforward, recurrent, and LIF mechanics
+        # Sequential matrix tracking lists for feedforward, recurrent, LIF, and dropout mechanics
         self.fc_layers = nn.ModuleList()
         self.rec_layers = nn.ModuleList()
         self.lif_layers = nn.ModuleList()
+        self.dropout_layers = nn.ModuleList()
 
         in_features = input_size
         for i in range(num_layers):
@@ -70,6 +74,10 @@ class RecurrentSNN(nn.Module):
             self.lif_layers.append(
                 LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate, alpha=alpha)
             )
+
+            # Spatial channel dropout layer to combat pitch band memorization
+            self.dropout_layers.append(nn.Dropout(p=spatial_dropout))
+
             in_features = hidden_size
 
         # Final readout classification projection matrix
@@ -120,6 +128,10 @@ class RecurrentSNN(nn.Module):
                 # Combine feedforward input drive with recurrent feedback from previous step
                 i_h = self.fc_layers[l](current_input) + self.rec_layers[l](s_h[l])
                 s_h[l], mem_h[l] = self.lif_layers[l](i_h, mem_h[l], s_h[l])
+
+                # --- REGULARIZATION: SPATIAL DROPOUT ---
+                # Randomly masks out active spike channels during training to enforce multi-band feature learning
+                s_h[l] = self.dropout_layers[l](s_h[l])
 
                 if return_metrics:
                     # Append tensors directly without cloning to preserve autograd graph integrity

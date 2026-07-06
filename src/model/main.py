@@ -40,6 +40,7 @@ MODEL_CONFIG = {
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
+    "spatial_dropout": 0.18,    # Recommended: 15% to 20% dropout
 }
 
 TRAIN_CONFIG = {
@@ -127,7 +128,8 @@ def main():
                     v_th=MODEL_CONFIG["v_th"],
                     surrogate=MODEL_CONFIG["surrogate"],
                     alpha=MODEL_CONFIG["alpha"],
-                    output_type=exp["output_type"]
+                    output_type=exp["output_type"],
+                    spatial_dropout = MODEL_CONFIG["spatial_dropout"]
                 ).to(device)
 
                 optimizer = optim.Adam(model.parameters(), lr=TRAIN_CONFIG["learning_rate"])
