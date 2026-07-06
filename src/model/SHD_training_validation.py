@@ -1,6 +1,5 @@
 """
 Training, Validation, and Benchmarking Engine for Recurrent Spiking Neural Networks (RSNNs).
-Includes zero-padded temporal jittering to combat speaker identity leakage and overfitting.
 """
 
 import torch
@@ -10,24 +9,6 @@ from convergence_speed import ConvergenceSpeedTracker
 from accuracy_calc_eval import evaluate_model
 from src.loss_functions import LossFunctions
 
-
-def apply_temporal_jitter(spikes: torch.Tensor, max_shift: int = 2) -> torch.Tensor:
-    """
-    Applies random temporal shifts along the time axis [Time, Batch, Neurons]
-    and zeros out the wrapped boundary frames.
-    """
-    shift = np.random.randint(-max_shift, max_shift + 1)
-    if shift == 0:
-        return spikes
-
-    jittered = torch.roll(spikes, shifts=shift, dims=0)
-
-    if shift > 0:
-        jittered[:shift, :, :] = 0.0
-    elif shift < 0:
-        jittered[shift:, :, :] = 0.0
-
-    return jittered
 
 
 def train_model(
@@ -44,8 +25,7 @@ def train_model(
         use_im_loss: bool,       # Required: Toggle for Information Maximization regularization
         lambda_im: float,        # Required: Penalty weighting coefficient for IM-Loss
         save_path: str = "best_model.pth",  # Allowed Operational Default: Disk destination
-        jitter_steps: int = 2,   # Max bins to shift (2 steps = +/- 20ms window), change this so the value is in main
-        jitter_prob: float = 0.6  # 60% probability to apply jitter per training batch
+
 ):
     """
     Executes the complete training, validation, early stopping, and final benchmarking lifecycle.
@@ -85,10 +65,6 @@ def train_model(
             spikes = spikes.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
 
-            # --- REGULARIZATION: APPLY ON-THE-FLY TEMPORAL JITTER ---
-            # Randomly shift spike sequences by +/- 2 bins (20ms) to build translation invariance
-            if jitter_steps > 0 and np.random.rand() < jitter_prob:
-                spikes = apply_temporal_jitter(spikes, max_shift=jitter_steps)
 
             optimizer.zero_grad(set_to_none=True)
 
