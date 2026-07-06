@@ -40,7 +40,7 @@ MODEL_CONFIG = {
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
-    "input_dropout": 0.2,    # Recommended: 15% to 20% dropout - problem it might confound our experiments
+    "input_dropout": 0.4,    # Recommended: 15% to 20% dropout - problem it might confound our experiments
 }
 
 TRAIN_CONFIG = {
