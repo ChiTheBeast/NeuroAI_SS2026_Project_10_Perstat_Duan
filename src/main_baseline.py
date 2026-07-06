@@ -8,11 +8,13 @@ from src.baseline.randman_dataset import get_randman_loaders # <--- Moved here!
 
 # --- EXPERIMENT CONFIGURATION ---
 CONFIG = {
-    "epochs": 50,
+    "epochs": 100,
     "batch_size": 64,
     "time_steps": 50,
-    "seeds": [42, 100, 777, 1024, 2026],
-    "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0]
+    # "seeds": [9282, 3323, 965, 31, 3],
+    'seeds': [9282],
+    # "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
+    "lambda": [0.05, 0.5, 2.0]
 }
 
 
@@ -22,17 +24,30 @@ def run_experiments():
     epochs = CONFIG["epochs"]
     lams = CONFIG["lambda"]
 
-    # Dictionary to aggregate results across all seeds
+    # # Dictionary to aggregate results across all seeds
+    # results = {
+    #     "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": [], "acc_history": [], "loss_history": []},
+    #     # "non_spiking_final": {"test_accs": [], "times": [], "hidden_sr": []},
+    #     "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []},
+    #     # "spiking_im":       {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
+    # }
+
+    template_dict = lambda: {
+        "test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], 
+        "train_acc_history": [], "val_acc_history": [], "loss_history": [], 
+        "sparsity_history": [], "entropy_history": [], "dead_neurons_history": []
+    }
+
     results = {
-        "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": [], "acc_history": [], "loss_history": []},
-        # "non_spiking_final": {"test_accs": [], "times": [], "hidden_sr": []},
-        "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []},
-        # "spiking_im":       {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
+        "non_spiking_mean": template_dict(),
+        "spiking_rate": template_dict(),
     }
 
     # Add a tracker for every lambda value in our sweep
+    # for lam in lams:
+    #     results[f"spiking_im_lam_{lam}"] = {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []}
     for lam in lams:
-        results[f"spiking_im_lam_{lam}"] = {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []}
+        results[f"spiking_im_lam_{lam}"] = template_dict()
 
     for seed in seeds:
         print(f"\n{'='*50}")
@@ -89,8 +104,12 @@ def run_experiments():
             results[dict_key]["hidden_sr"].append(np.mean(metrics["hidden_spike_rate"]))
 
             # Save Epoch-by-Epoch History
-            results[dict_key]["acc_history"].append(metrics["accuracy_history"])
+            results[dict_key]["train_acc_history"].append(metrics["train_acc_history"])
+            results[dict_key]["val_acc_history"].append(metrics["val_acc_history"])
             results[dict_key]["loss_history"].append(metrics["loss_history"])
+            results[dict_key]["sparsity_history"].append(metrics["sparsity_history"])
+            results[dict_key]["entropy_history"].append(metrics["entropy_history"])
+            results[dict_key]["dead_neurons_history"].append(metrics["dead_neurons_history"])
 
             # if mode == "spiking_rate":
             #     results[mode]["output_sr"].append(np.mean(metrics["output_spike_rate"]))
