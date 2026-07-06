@@ -12,19 +12,19 @@ from src.model.SHD_training_validation import train_model
 from src.model.plot_results import (
     plot_experiment_comparison_curves,
     plot_peak_accuracy_bar,
-    plot_test_accuracy_bar,  # NEW IMPORT
-    plot_convergence_speed_curves,  # NEW IMPORT
+    plot_test_accuracy_bar,
+    plot_convergence_speed_curves,
     plot_accuracy_curve,
     plot_im_penalty_curve
 )
 
 # =====================================================================
-# 1. MASTER CONTROL PANEL (Single Source of Truth)
+# 1. MASTER CONTROL PANEL
 # =====================================================================
 
 DATA_CONFIG = {
     "data_dir": "./data",
-    "time_steps": 100,  # 10ms temporal resolution window
+    "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
     "batch_size": 256,  # Reduce to 128 if VRAM runs out
     "num_workers": 4,  # Optimal/safe for Windows multiprocessing
 }
@@ -34,14 +34,14 @@ MODEL_CONFIG = {
     "hidden_size": 128,  # Neurons per hidden layer
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
     "tau_decay": 0.80,  # Fast hidden feature detector decay (~45ms window)
-    "tau_out_decay": 0.95,  # Slow output integration decay (~200ms window)
+    "tau_out_decay": 0.98,  # Slow output integration decay (~200ms window) - maybe change to 0.98 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
 }
 
 TRAIN_CONFIG = {
-    "learning_rate": 1e-3,
+    "learning_rate": 1e-3,  # Maybe change back to 2e-3 instead - why one or the other
     "epochs": 100,  # Maximum training epochs
     "patience": 10,  # Early stopping patience
     "sched_patience": 3,  # Learning rate decay patience
@@ -101,8 +101,6 @@ def main():
 
         curve_data_for_plot, peak_data_for_plot = {}, {}
         curve_std_for_plot, peak_std_for_plot = {}, {}
-
-        # NEW: Storage buffers for Test Accuracy Bar Charts
         test_data_for_plot, test_std_for_plot = {}, {}
 
         for exp in EXPERIMENTS:
@@ -113,7 +111,7 @@ def main():
             best_seed_val, best_seed_history, best_seed_test_acc, best_seed_id = 0.0, None, 0.0, None
 
             for i, seed in enumerate(SWEEP_SEEDS):
-                print(f"--- Run {i + 1}/{len(SWEEP_SEEDS)} | Seed: {seed} ---")
+                print(f"\n--- Run {i + 1}/{len(SWEEP_SEEDS)} | Seed: {seed} ---")
                 set_all_seeds(seed)
 
                 model = RecurrentSNN(
@@ -160,11 +158,15 @@ def main():
                 all_peak_val_accs.append(best_val_acc)
                 all_val_curves.append(history['val_acc'])
 
+                # Summary update printed cleanly right after each seed completes
+                print(
+                    f"   [RESULT] Peak Val Acc: {best_val_acc:.2f}% | Final Held-Out Test Acc: {final_test_accuracy:.2f}%")
+
                 if best_val_acc > best_seed_val:
                     best_seed_val, best_seed_history = best_val_acc, history
                     best_seed_test_acc, best_seed_id = final_test_accuracy, seed
 
-            # Individual run plotting
+            # Plotting & Logging for individual best seed run
             base_filename = f"L{num_layers}_{exp_name.replace(' ', '')}_BestSeed{best_seed_id}"
             plot_accuracy_curve(best_seed_history['train_acc'], best_seed_history['val_acc'], best_seed_test_acc,
                                 f"results/curve_acc_{base_filename}.png")
@@ -175,7 +177,6 @@ def main():
             mean_peak_val, std_peak_val = np.mean(all_peak_val_accs), np.std(all_peak_val_accs)
             peak_data_for_plot[exp_name], peak_std_for_plot[exp_name] = mean_peak_val, std_peak_val
 
-            # NEW: Track mean & std dev for Test Accuracy across seeds
             mean_test_val, std_test_val = np.mean(all_test_accs), np.std(all_test_accs)
             test_data_for_plot[exp_name], test_std_for_plot[exp_name] = mean_test_val, std_test_val
 
@@ -206,14 +207,14 @@ def main():
         plot_peak_accuracy_bar(peak_data_for_plot, peak_std_for_plot,
                                save_path=f"results/peak_bar_{num_layers}_layers.png")
 
-        # NEW: Plot Test Accuracy Bar Chart for this layer depth (e.g. test_bar_1_layers.png)
+        # Plot Test Accuracy Bar Chart for this layer depth
         plot_test_accuracy_bar(
             test_data_for_plot,
             test_std_for_plot,
             save_path=f"results/test_bar_{num_layers}_layers.png"
         )
 
-        # NEW: Plot Convergence Speed Trajectory with Grey Uncertainty for this layer depth
+        # Plot Convergence Speed Trajectory with Grey Uncertainty for this layer depth
         plot_convergence_speed_curves(
             curve_data_for_plot,
             curve_std_for_plot,

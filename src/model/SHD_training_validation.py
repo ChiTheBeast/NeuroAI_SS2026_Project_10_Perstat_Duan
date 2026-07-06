@@ -1,9 +1,6 @@
 """
 Training, Validation, and Benchmarking Engine for Recurrent Spiking Neural Networks (RSNNs).
-
-To enforce strict experimental rigor and prevent silent configuration drift, all mathematical
-hyperparameters (such as IM-Loss lambdas and convergence targets) must be explicitly supplied
-by the centralized master control script.
+Includes optimized console I/O heartbeat printing to eliminate terminal rendering lag.
 """
 
 import torch
@@ -15,18 +12,18 @@ from src.loss_functions import LossFunctions
 
 
 def train_model(
-        model,  # Required: Instantiated RSNN model
-        train_loader,  # Required: PyTorch DataLoader for training set
-        val_loader,  # Required: PyTorch DataLoader for validation set
-        test_loader,  # Required: PyTorch DataLoader for held-out test set
-        optimizer,  # Required: PyTorch Optimizer instance
-        scheduler,  # Required: Learning rate scheduler instance
-        device,  # Required: Target hardware device ('cuda' or 'cpu')
-        epochs: int,  # Required: Maximum number of training epochs
-        patience: int,  # Required: Early stopping patience limit
+        model,            # Required: Instantiated RSNN model
+        train_loader,     # Required: PyTorch DataLoader for training set
+        val_loader,       # Required: PyTorch DataLoader for validation set
+        test_loader,      # Required: PyTorch DataLoader for held-out test set
+        optimizer,        # Required: PyTorch Optimizer instance
+        scheduler,        # Required: Learning rate scheduler instance
+        device,           # Required: Target hardware device ('cuda' or 'cpu')
+        epochs: int,      # Required: Maximum number of training epochs
+        patience: int,    # Required: Early stopping patience limit
         target_accuracy: float,  # Required: Target benchmark convergence threshold (%)
-        use_im_loss: bool,  # Required: Toggle for Information Maximization regularization
-        lambda_im: float,  # Required: Penalty weighting coefficient for IM-Loss
+        use_im_loss: bool,       # Required: Toggle for Information Maximization regularization
+        lambda_im: float,        # Required: Penalty weighting coefficient for IM-Loss
         save_path: str = "best_model.pth",  # Allowed Operational Default: Disk destination
 ):
     """
@@ -39,19 +36,13 @@ def train_model(
         'train_loss': [], 'train_acc': [], 'val_acc': [], 'spike_rate': [], 'reg_loss': []
     }
 
-    # Inject explicit convergence target from TRAIN_CONFIG
     convergence_tracker = ConvergenceSpeedTracker(target_accuracy=target_accuracy)
-
     best_val_acc = 0.0
     epochs_no_improve = 0
 
     # Dynamically extract the exact voltage threshold assigned to the model from main.py
     model_v_th = getattr(model, 'v_th', 1.0)
-
-    # Initialize custom loss engine with synchronized physical thresholds
     loss_engine = LossFunctions(lambda_im=lambda_im, v_th=model_v_th).to(device)
-
-    # Detect readout architecture operational mode
     output_type = getattr(model, 'output_type', 'spiking')
 
     # Initialize Automatic Mixed Precision (AMP) Scaler
@@ -76,10 +67,8 @@ def train_model(
             optimizer.zero_grad(set_to_none=True)
 
             with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_amp):
-                # Execute forward unrolling and extract granular layer metrics
                 output, mems, hidden_spikes = model(spikes, return_metrics=True)
 
-                # --- Decode Prediction & Compute Accuracy ---
                 if output_type == "spiking":
                     output_sum = torch.sum(output, dim=0)
                     predicted = torch.argmax(output_sum, dim=1)
@@ -89,12 +78,10 @@ def train_model(
                 correct_train += (predicted == labels).sum()
                 total_train += labels.size(0)
 
-                # --- Hidden Layer Firing Rate Profiling ---
                 if hidden_spikes is not None and len(hidden_spikes) > 0:
                     all_hidden = torch.cat(hidden_spikes, dim=2)
                     spike_rate_epoch += torch.mean(all_hidden.float()).detach()
 
-                # --- Dynamic Loss Routing ---
                 if output_type == "non_spiking":
                     total_loss = loss_engine.non_spiking_standard_loss(output, labels)
                     reg_loss_val = torch.tensor(0.0, device=device)
@@ -107,7 +94,6 @@ def train_model(
                     reg_loss_val = loss_engine.lambda_im * im_penalty
                     total_loss = base_loss + reg_loss_val
 
-            # Backpropagation via AMP scaling
             scaler.scale(total_loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -139,25 +125,29 @@ def train_model(
 
         convergence_tracker.end_epoch(epoch, val_acc)
 
-        # Checkpointing & Early Stopping Logic
+        # =====================================================================
+        # SILENT CHECKPOINTING & OPTIMIZED HEARTBEAT LOGIC
+        # =====================================================================
         if val_acc > best_val_acc:
             best_val_acc = val_acc
             torch.save(model.state_dict(), save_path)
             epochs_no_improve = 0
-            print(f"Epoch {epoch}: Saved new best model (Val Acc: {val_acc:.2f}%)")
+            # Print statement removed to keep terminal clean during sweeps
         else:
             epochs_no_improve += 1
 
         if epochs_no_improve >= patience:
-            print(f"Early stopping triggered at epoch {epoch}!")
+            print(f"   !!! Early stopping triggered at epoch {epoch:03d}!")
             break
 
-        print(
-            f"Epoch {epoch:03d} | Loss: {epoch_loss_float:.4f} | Train Acc: {train_acc_epoch:.2f}% | Val Acc: {val_acc:.2f}% | Hidden SpikeRate: {epoch_sr_float:.4f}"
-        )
+        # PERIODIC STATUS HEARTBEAT: Only print general metrics every 10 epochs,
+        # or on the very first/last epoch of the loop.
+        if epoch == 0 or epoch == (epochs - 1) or (epoch % 10 == 0):
+            print(
+                f"Epoch {epoch:03d} | Loss: {epoch_loss_float:.4f} | Train Acc: {train_acc_epoch:.2f}% | Val Acc: {val_acc:.2f}% | Hidden SpikeRate: {epoch_sr_float:.4f}"
+            )
 
     # --- FINAL TEST BENCHMARKING ---
-    print("Training complete. Executing final benchmark evaluation on held-out test set...")
     model.load_state_dict(torch.load(save_path))
     test_acc = evaluate_model(model, test_loader, device)
 
@@ -171,6 +161,5 @@ def train_model(
     with open(json_save_path, "w") as f:
         json.dump(results, f, indent=4)
 
-    print(f"Benchmark Report Saved to {json_save_path}. Final Test Accuracy: {test_acc:.2f}%")
     return history, report, best_val_acc
 
