@@ -2,8 +2,6 @@
 Multi-Layer Recurrent Spiking Neural Network (RSNN) Module
 
 Designed for processing high-dimensional spatio-temporal sequences (e.g., SHD dataset).
-This architecture uses static input channel masking to improve generalization by
-preventing the network from memorizing speaker-specific frequency bands.
 """
 
 import torch
@@ -24,7 +22,6 @@ class RecurrentSNN(nn.Module):
             surrogate: str,        # Surrogate gradient method
             alpha: float,          # Surrogate steepness
             output_type: str,      # 'spiking' or 'non_spiking'
-            input_dropout: float   # Probability for static input channel masking
     ):
         """
         Initializes the RSNN with orthogonal recurrent weight initialization
@@ -35,7 +32,6 @@ class RecurrentSNN(nn.Module):
         self.hidden_size = hidden_size
         self.output_type = output_type
         self.v_th = v_th
-        self.input_dropout = input_dropout
 
         self.spike_fn = SpikingActivation(method=surrogate, alpha=alpha)
 
@@ -76,12 +72,6 @@ class RecurrentSNN(nn.Module):
         """
         T, B, C = x.shape
 
-        # STATIC INPUT MASKING
-        # Randomly zeroes out input channels at the start of the sequence.
-        # This prevents speaker-specific frequency memorization while
-        # maintaining continuity for the IM-Loss regulation.
-        if self.training and self.input_dropout > 0:
-            x = torch.nn.functional.dropout(x, p=self.input_dropout)
 
         # Initialize internal recurrent states
         s_h = [torch.zeros(B, self.hidden_size, device=x.device) for _ in range(self.num_layers)]
@@ -108,23 +98,26 @@ class RecurrentSNN(nn.Module):
 
                 if return_metrics:
                     all_hidden_mems[l].append(mem_h[l])
-                    all_hidden_spikes[l].append(s_h[l])
+
+                    # Detaching spikes saves massive amounts of VRAM,
+                    # as IM Loss only needs gradients for mem_h, not s_h!
+                    all_hidden_spikes[l].append(s_h[l].detach())
 
                 current_input = s_h[l]
 
             # Classification Readout
             i_o = self.fc_out(s_h[-1])
+
             if self.output_type == "spiking":
                 s_o, mem_o = self.lif_out(i_o, mem_o, s_o)
                 out_list.append(s_o)
             else:
+                # Continuous Leaky Integrator
                 logit_accum = (self.lif_out.tau_decay * logit_accum) + i_o
+                out_list.append(logit_accum)
 
-        # Consolidate Output
-        if self.output_type == "spiking":
-            out = torch.stack(out_list, dim=0)
-        else:
-            out = logit_accum
+        # Consolidate Output (Now identically shaped [Time, Batch, Classes] for BOTH models)
+        out = torch.stack(out_list, dim=0)
 
         if return_metrics:
             stacked_mems = [torch.stack(m, dim=0) for m in all_hidden_mems]

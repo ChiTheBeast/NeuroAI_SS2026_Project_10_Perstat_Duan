@@ -1,5 +1,6 @@
 """
 Training, Validation, and Benchmarking Engine for Recurrent Spiking Neural Networks (RSNNs).
+Implements symmetric evaluation for Spiking (Sum-over-time) and Non-Spiking (Max-over-time) readouts.
 """
 
 import torch
@@ -8,7 +9,6 @@ import numpy as np
 from convergence_speed import ConvergenceSpeedTracker
 from accuracy_calc_eval import evaluate_model
 from src.loss_functions import LossFunctions
-
 
 
 def train_model(
@@ -24,8 +24,7 @@ def train_model(
         target_accuracy: float,  # Required: Target benchmark convergence threshold (%)
         use_im_loss: bool,       # Required: Toggle for Information Maximization regularization
         lambda_im: float,        # Required: Penalty weighting coefficient for IM-Loss
-        save_path: str = "best_model.pth",  # Allowed Operational Default: Disk destination
-
+        save_path: str = "best_model.pth",
 ):
     """
     Executes the complete training, validation, early stopping, and final benchmarking lifecycle.
@@ -65,17 +64,23 @@ def train_model(
             spikes = spikes.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
 
-
             optimizer.zero_grad(set_to_none=True)
 
             with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_amp):
                 output, mems, hidden_spikes = model(spikes, return_metrics=True)
 
+                # ==========================================================
+                # SYMMETRIC READOUT REDUCTION (Zenke Lab Standard)
+                # ==========================================================
                 if output_type == "spiking":
-                    output_sum = torch.sum(output, dim=0)
-                    predicted = torch.argmax(output_sum, dim=1)
+                    # Spiking uses Rate Coding (Sum of spikes over time)
+                    output_logits = torch.sum(output, dim=0)
                 else:
-                    predicted = torch.argmax(output, dim=1)
+                    # Non-Spiking (LI) uses Peak Voltage (Max voltage over time)
+                    output_logits, _ = torch.max(output, dim=0)
+
+                # Calculate predictions based on the reduced 2D logits
+                predicted = torch.argmax(output_logits, dim=1)
 
                 correct_train += (predicted == labels).sum()
                 total_train += labels.size(0)
@@ -84,14 +89,15 @@ def train_model(
                     all_hidden = torch.cat(hidden_spikes, dim=2)
                     spike_rate_epoch += torch.mean(all_hidden.float()).detach()
 
+                # Compute Loss strictly using the 2D output_logits
                 if output_type == "non_spiking":
-                    total_loss = loss_engine.non_spiking_standard_loss(output, labels)
+                    total_loss = loss_engine.non_spiking_standard_loss(output_logits, labels)
                     reg_loss_val = torch.tensor(0.0, device=device)
                 elif output_type == "spiking" and not use_im_loss:
-                    total_loss = loss_engine.spiking_standard_loss(output, labels)
+                    total_loss = loss_engine.spiking_standard_loss(output_logits, labels)
                     reg_loss_val = torch.tensor(0.0, device=device)
                 elif output_type == "spiking" and use_im_loss:
-                    base_loss = loss_engine.spiking_standard_loss(output, labels)
+                    base_loss = loss_engine.spiking_standard_loss(output_logits, labels)
                     im_penalty = loss_engine._compute_im_loss(mems)
                     reg_loss_val = loss_engine.lambda_im * im_penalty
                     total_loss = base_loss + reg_loss_val
@@ -141,7 +147,7 @@ def train_model(
             print(f"   !!! Early stopping triggered at epoch {epoch:03d}!")
             break
 
-        # PERIODIC STATUS HEARTBEAT: Print general metrics every 10 epochs
+        # PERIODIC STATUS HEARTBEAT
         if epoch == 0 or epoch == (epochs - 1) or (epoch % 10 == 0):
             print(
                 f"Epoch {epoch:03d} | Loss: {epoch_loss_float:.4f} | Train Acc: {train_acc_epoch:.2f}% | Val Acc: {val_acc:.2f}% | Hidden SpikeRate: {epoch_sr_float:.4f}"

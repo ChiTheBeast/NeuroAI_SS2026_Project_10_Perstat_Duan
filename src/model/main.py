@@ -36,11 +36,10 @@ MODEL_CONFIG = {
     "hidden_size": 128,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
     "tau_decay": 0.80,  # Fast hidden feature detector decay (~45ms window)
-    "tau_out_decay": 0.98,  # Slow output integration decay - maybe change to 0.95 instead?
+    "tau_out_decay": 0.95,  # Slow output integration decay - maybe change to 0.98 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
-    "input_dropout": 0.4,    # Recommended: 15% to 20% dropout - problem it might confound our experiments
 }
 
 TRAIN_CONFIG = {
@@ -54,7 +53,7 @@ TRAIN_CONFIG = {
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
 SWEEP_SEEDS = [3129, 1337, 67, 5792, 9060]
-SWEEP_LAYERS = [1, 2, 3]
+SWEEP_LAYERS = [1]  # [1, 2, 3]
 
 EXPERIMENTS = [
     {"name": "Non-Spiking", "output_type": "non_spiking", "use_im_loss": False, "lambda_val": 0.0},
@@ -129,7 +128,6 @@ def main():
                     surrogate=MODEL_CONFIG["surrogate"],
                     alpha=MODEL_CONFIG["alpha"],
                     output_type=exp["output_type"],
-                    input_dropout = MODEL_CONFIG["input_dropout"]
                 ).to(device)
 
                 optimizer = optim.Adam(model.parameters(), lr=TRAIN_CONFIG["learning_rate"])
