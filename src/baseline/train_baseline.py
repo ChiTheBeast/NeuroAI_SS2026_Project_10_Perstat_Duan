@@ -254,13 +254,14 @@ def train_baseline(
 
     # 4. Final Unbiased TEST Set Evaluation
     metrics["final_test_accuracy"] = evaluate_model(model, test_loader, device, output_type=eval_type, time_dim=0)
+    metrics["final_val_accuracy"] = evaluate_model(model, val_loader, device, output_type=eval_type, time_dim=0)
     # metrics["training_time"] = tracker.get_benchmark_report()["Total Training Duration"]
     metrics["training_time"] = sum(tracker.time_history)
 
     # <--- ADDED: Prints Test Acc immediately after finishing/early stopping
-    print(f"  [INFO] Training Complete! Best Test Accuracy: {metrics['final_test_accuracy']:.2f}%")
+    print(f"  [INFO] Training Complete! Best Val Accuracy: {metrics['final_val_accuracy']:.2f}% | Best Test Acc: {metrics['final_test_accuracy']:.2f}%")
     
-    return metrics
+    return metrics, model
         
 #         print(f"Epoch [{epoch+1:02d}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
 
