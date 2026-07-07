@@ -33,7 +33,7 @@ DATA_CONFIG = {
 
 MODEL_CONFIG = {
     "input_size": 700,  # SHD (cochlear channels)
-    "hidden_size": 128,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
+    "hidden_size": 64,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
     "tau_decay": 0.80,  # Fast hidden feature detector decay (~45ms window)
     "tau_out_decay": 0.98,  # Slow output integration decay - maybe change to 0.95 instead?
