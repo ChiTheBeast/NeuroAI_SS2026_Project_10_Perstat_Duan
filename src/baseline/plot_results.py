@@ -3,6 +3,8 @@ import os
 import numpy as np
 import snntorch.spikeplot as splt
 import torch
+import json
+import glob
 
 # --- Helper to handle Early Stopping arrays of different lengths ---
 def pad_to_max_length(histories):
@@ -14,6 +16,16 @@ def pad_to_max_length(histories):
     for h in histories:
         padded.append(h + [h[-1]] * (max_len - len(h)))
     return np.array(padded)
+
+def load_latest_results():
+    """Finds and loads the most recent JSON file in the results folder."""
+    list_of_files = glob.glob('results/*.json')
+    if not list_of_files:
+        raise FileNotFoundError("No JSON result files found in the 'results' directory.")
+    latest_file = max(list_of_files, key=os.path.getctime)
+    print(f"[INFO] Loading data from: {latest_file}")
+    with open(latest_file, 'r') as f:
+        return json.load(f)
 
 # ---------------------------------------------------------
 # PLOT 1: Test Accuracy Bar Chart (Mean + Std Dev)
@@ -56,14 +68,14 @@ def plot_test_accuracy_bar(data, save_dir='results/'):
     
     # 1. Non-Spiking Baseline
     if "non_spiking_mean" in data and data["non_spiking_mean"]["test_accs"]:
-        labels.append("ANN\n(Mean)")
+        labels.append("Non-Spiking Output\n(Mean)")
         means.append(np.mean(data["non_spiking_mean"]["test_accs"]))
         stds.append(np.std(data["non_spiking_mean"]["test_accs"]))
         colors.append('#7f8c8d') # Gray
         
     # 2. Spiking Baseline
     if "spiking_rate" in data and data["spiking_rate"]["test_accs"]:
-        labels.append("SNN\nBaseline")
+        labels.append("Spiking Output\nBaseline")
         means.append(np.mean(data["spiking_rate"]["test_accs"]))
         stds.append(np.std(data["spiking_rate"]["test_accs"]))
         colors.append('#2980b9') # Blue
@@ -89,7 +101,7 @@ def plot_test_accuracy_bar(data, save_dir='results/'):
     bars = ax.bar(labels, means, yerr=stds, capsize=6, color=colors, alpha=0.85, edgecolor='black', width=0.6)
     
     ax.set_ylabel('Test Accuracy (%)', fontsize=12, fontweight='bold')
-    ax.set_title('Test Accuracy Comparison (Mean ± Std Dev)', fontsize=14, fontweight='bold')
+    ax.set_title('Test Accuracy Comparison (Mean ± Std Dev) Over 5 Random Seeds', fontsize=14, fontweight='bold')
     ax.grid(axis='y', linestyle='--', alpha=0.5)
     
     # Set y-limit to fit the highest bar + its error margin + text
@@ -116,7 +128,8 @@ def plot_convergence_curves(data, save_dir='results/'):
     configs = {
         "non_spiking_mean": ("Non-Spiking", "#7f8c8d", "--"),
         "spiking_rate": ("Spiking Baseline", "#2980b9", "-"),
-        "spiking_im_lam_0.05": ("IM-Loss (λ=0.05)", "#27ae60", "-")
+        "spiking_im_lam_0.1": ("IM-Loss (λ=0.1)", "#27ae60", "-"),
+        "spiking_im_lam_2.0": ("IM-Loss (λ=2.0)", "#196F3D", "-")
     }
     
     for key, (label, color, style) in configs.items():
@@ -150,7 +163,9 @@ def plot_diagnostics_over_epochs(data, save_dir='results/'):
     
     configs = {
         "spiking_rate": ("Baseline", "#2980b9"),
-        "spiking_im_lam_0.05": ("IM-Loss (λ=0.05)", "#27ae60")
+        "spiking_im_lam_0.1": ("IM-Loss (λ=0.1)", "#27ae60"),
+        "spiking_im_lam_2.0": ("IM-Loss (λ=2.0)", "#196F3D")
+
     }
     
     for key, (label, color) in configs.items():
@@ -236,3 +251,21 @@ def generate_raster_and_traces(model, val_loader, device, save_dir='results/'):
     plt.savefig(os.path.join(save_dir, "plot_4_raster_traces.png"), dpi=300)
     plt.close()
     print(f"[PLOT] Saved: plot_4_raster_traces.png")
+
+    # ---------------------------------------------------------
+# EXECUTION BLOCK (Runs when you call the script directly)
+# ---------------------------------------------------------
+if __name__ == "__main__":
+    try:
+        # 1. Automatically grab the most recent data
+        data = load_latest_results()
+        
+        # 2. Generate the plots
+        print("\n[INFO] Generating standalone plots...")
+        plot_test_accuracy_bar(data)
+        plot_convergence_curves(data)
+        plot_diagnostics_over_epochs(data)
+        
+        print("\n[SUCCESS] Standalone plotting complete!")
+    except Exception as e:
+        print(f"\n[ERROR] Plotting failed: {e}")
