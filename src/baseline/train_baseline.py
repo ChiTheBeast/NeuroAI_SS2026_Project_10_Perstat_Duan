@@ -35,7 +35,8 @@ def train_baseline(
         input_size=features, 
         hidden_size=128, 
         output_size=10,
-        tau_decay=tau_hidden  # Can easily be extended in network.py to accept both tau_hidden & tau_output
+        tau_hidden=tau_hidden, # <--- UPDATED
+        tau_output=tau_output  # <--- UPDATED
     ).to(device) # create new brain (reset)
     # criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.

@@ -18,33 +18,89 @@ def pad_to_max_length(histories):
 # ---------------------------------------------------------
 # PLOT 1: Test Accuracy Bar Chart (Mean + Std Dev)
 # ---------------------------------------------------------
-def plot_test_accuracy_bar(data, save_dir='results/'):
-    configs = {
-        "non_spiking_mean": "Non-Spiking\n(ANN)",
-        "spiking_rate": "Spiking\nBaseline",
-        "spiking_im_lam_0.05": "Spiking +\nIM-Loss (λ=0.05)"
-    }
+# def plot_test_accuracy_bar(data, save_dir='results/'):
+#     configs = {
+#         "non_spiking_mean": "Non-Spiking\n(ANN)",
+#         "spiking_rate": "Spiking\nBaseline",
+#         "spiking_im_lam_0.05": "Spiking +\nIM-Loss (λ=0.05)"
+#     }
     
-    labels, means, stds = [], [], []
-    for key, label in configs.items():
-        if key in data and data[key]["test_accs"]:
-            labels.append(label)
+#     labels, means, stds = [], [], []
+#     for key, label in configs.items():
+#         if key in data and data[key]["test_accs"]:
+#             labels.append(label)
+#             means.append(np.mean(data[key]["test_accs"]))
+#             stds.append(np.std(data[key]["test_accs"]))
+            
+#     fig, ax = plt.subplots(figsize=(8, 6))
+#     colors = ['#7f8c8d', '#2980b9', '#27ae60']
+    
+#     bars = ax.bar(labels, means, yerr=stds, capsize=8, color=colors, alpha=0.85, edgecolor='black', width=0.55)
+    
+#     ax.set_ylabel('Test Accuracy (%)', fontsize=12, fontweight='bold')
+#     ax.set_title('Test Accuracy Comparison (Mean ± Std Dev)', fontsize=14, fontweight='bold')
+#     ax.grid(axis='y', linestyle='--', alpha=0.5)
+#     ax.set_ylim(0, max(means) + max(stds) + 10)
+    
+#     for bar, mean, std in zip(bars, means, stds):
+#         ax.text(bar.get_x() + bar.get_width()/2.0, bar.get_height() + std + 1, 
+#                 f"{mean:.1f}%", ha='center', va='bottom', fontweight='bold', fontsize=11)
+        
+#     plt.tight_layout()
+#     plt.savefig(os.path.join(save_dir, "plot_1_test_accuracy.png"), dpi=300)
+#     plt.close()
+#     print(f"[PLOT] Saved: plot_1_test_accuracy.png")
+
+def plot_test_accuracy_bar(data, save_dir='results/'):
+    labels, means, stds, colors = [], [], [], []
+    
+    # 1. Non-Spiking Baseline
+    if "non_spiking_mean" in data and data["non_spiking_mean"]["test_accs"]:
+        labels.append("ANN\n(Mean)")
+        means.append(np.mean(data["non_spiking_mean"]["test_accs"]))
+        stds.append(np.std(data["non_spiking_mean"]["test_accs"]))
+        colors.append('#7f8c8d') # Gray
+        
+    # 2. Spiking Baseline
+    if "spiking_rate" in data and data["spiking_rate"]["test_accs"]:
+        labels.append("SNN\nBaseline")
+        means.append(np.mean(data["spiking_rate"]["test_accs"]))
+        stds.append(np.std(data["spiking_rate"]["test_accs"]))
+        colors.append('#2980b9') # Blue
+        
+    # 3. Dynamic Lambda Sweep (Sorted numerically)
+    lam_keys = sorted([k for k in data.keys() if k.startswith("spiking_im_lam_")], 
+                      key=lambda x: float(x.split('_')[-1]))
+    
+    # Create a nice gradient of greens for the lambda bars
+    green_palette = plt.cm.Greens(np.linspace(0.4, 0.9, max(1, len(lam_keys))))
+    
+    for i, key in enumerate(lam_keys):
+        if data[key]["test_accs"]:
+            lam_val = key.split("_")[-1]
+            labels.append(f"IM-Loss\nλ={lam_val}")
             means.append(np.mean(data[key]["test_accs"]))
             stds.append(np.std(data[key]["test_accs"]))
+            colors.append(green_palette[i])
             
-    fig, ax = plt.subplots(figsize=(8, 6))
-    colors = ['#7f8c8d', '#2980b9', '#27ae60']
+    # Make the figure slightly wider to accommodate 9 bars
+    fig, ax = plt.subplots(figsize=(12, 6))
     
-    bars = ax.bar(labels, means, yerr=stds, capsize=8, color=colors, alpha=0.85, edgecolor='black', width=0.55)
+    bars = ax.bar(labels, means, yerr=stds, capsize=6, color=colors, alpha=0.85, edgecolor='black', width=0.6)
     
     ax.set_ylabel('Test Accuracy (%)', fontsize=12, fontweight='bold')
     ax.set_title('Test Accuracy Comparison (Mean ± Std Dev)', fontsize=14, fontweight='bold')
     ax.grid(axis='y', linestyle='--', alpha=0.5)
-    ax.set_ylim(0, max(means) + max(stds) + 10)
+    
+    # Set y-limit to fit the highest bar + its error margin + text
+    ax.set_ylim(0, max(means) + max(stds) + 12 if means else 100)
+    
+    # Tilt the text slightly if things get crowded
+    plt.xticks(rotation=15, ha='center')
     
     for bar, mean, std in zip(bars, means, stds):
         ax.text(bar.get_x() + bar.get_width()/2.0, bar.get_height() + std + 1, 
-                f"{mean:.1f}%", ha='center', va='bottom', fontweight='bold', fontsize=11)
+                f"{mean:.1f}%", ha='center', va='bottom', fontweight='bold', fontsize=10)
         
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, "plot_1_test_accuracy.png"), dpi=300)

@@ -20,6 +20,9 @@ CONFIG = {
     "epochs": 100,
     "batch_size": 64,
     "time_steps": 50,
+    "n_samples": 5000,       # <--- ADDED!
+    "tau_hidden": 0.85,      # <--- ADDED!
+    "tau_output": 0.75,      # <--- ADDED!
     "seeds": [9282, 3323, 965, 31, 3],
     # 'seeds': [31],
     "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
@@ -70,6 +73,7 @@ def run_experiments():
         # 1. GENERATE DATA ONCE PER SEED
         set_seed(seed) 
         train_loader, val_loader, test_loader, features = get_randman_loaders(
+            n_samples=CONFIG["n_samples"],   # <--- PASS n_samples
             batch_size=CONFIG["batch_size"],
             time_steps=CONFIG["time_steps"]
         )
@@ -104,7 +108,9 @@ def run_experiments():
                 val_loader=val_loader, 
                 test_loader=test_loader, 
                 features=features,
-                lambda_im=lam if lam is not None else 0.0  # Pass the specific lambda
+                lambda_im=lam if lam is not None else 0.0,  # Pass the specific lambda
+                tau_hidden=CONFIG["tau_hidden"], # <--- PASS TAU
+                tau_output=CONFIG["tau_output"]  # <--- PASS TAU
             )
 
             # Save the final unbiased metrics for this seed
