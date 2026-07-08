@@ -68,7 +68,7 @@ def get_shd_dataloaders(
     train_dataset, val_dataset = random_split(
         train_set_official,
         [train_size, val_size],
-        generator=torch.Generator().manual_seed(98)
+        generator=torch.Generator().manual_seed(96)
     )
 
     # 4. Create DataLoaders

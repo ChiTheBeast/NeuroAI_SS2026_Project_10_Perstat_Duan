@@ -33,22 +33,22 @@ DATA_CONFIG = {
 
 MODEL_CONFIG = {
     "input_size": 700,  # SHD (cochlear channels)
-    "hidden_size": 128,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
+    "hidden_size": 128,  # Neurons per hidden layer
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
     "tau_decay": 0.85,  # Faster hidden decay
-    "tau_out_decay": 0.98,  # Slow output integration decay - maybe change to 0.95 instead?
+    "tau_out_decay": 0.99,  # Slow output integration decay - maybe change to 0.95 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
     "alpha": 10.0,  # Surrogate gradient steepness parameter
 }
 
 TRAIN_CONFIG = {
-    "learning_rate": 1e-3,  # Maybe change back to 2e-3 instead - why one or the other
+    "learning_rate": 1e-3,
     "epochs": 100,  # Maximum training epochs
-    "patience": 10,  # Early stopping patience
-    "sched_patience": 3,  # Learning rate decay patience
+    "patience": 25,  # Early stopping patience
+    "sched_patience": 8,  # Learning rate decay patience
     "sched_factor": 0.5,  # Learning rate decay multiplier
-    "target_accuracy": 65.0,  # Convergence speed benchmark target (%)
+    "target_accuracy": 75.0,  # Convergence speed benchmark target (%)
 }
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
