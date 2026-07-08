@@ -25,7 +25,7 @@ from src.model.plot_results import (
 DATA_CONFIG = {
     "data_dir": "./data",
     "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
-    "batch_size": 256,  # Reduce to 128 if VRAM runs out
+    "batch_size": 128,  # Reduce to 128 if VRAM runs out
     "num_workers": 4,  # Optimal/safe for Windows multiprocessing
     "reset_cache": False,    # Set to True ONCE if you modify preprocessing/transforms!
 
@@ -45,10 +45,10 @@ MODEL_CONFIG = {
 TRAIN_CONFIG = {
     "learning_rate": 1e-3,
     "epochs": 100,  # Maximum training epochs
-    "patience": 25,  # Early stopping patience
+    "patience": 20,  # Early stopping patience
     "sched_patience": 8,  # Learning rate decay patience
     "sched_factor": 0.5,  # Learning rate decay multiplier
-    "target_accuracy": 75.0,  # Convergence speed benchmark target (%)
+    "target_accuracy": 70.0,  # Convergence speed benchmark target (%)
 }
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
