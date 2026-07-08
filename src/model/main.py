@@ -27,15 +27,15 @@ DATA_CONFIG = {
     "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
     "batch_size": 256,  # Reduce to 128 if VRAM runs out
     "num_workers": 4,  # Optimal/safe for Windows multiprocessing
-    "reset_cache": False,     # Set to True ONCE if you modify preprocessing/transforms!
+    "reset_cache": False,    # Set to True ONCE if you modify preprocessing/transforms!
 
 }
 
 MODEL_CONFIG = {
     "input_size": 700,  # SHD (cochlear channels)
-    "hidden_size": 64,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
+    "hidden_size": 128,  # Neurons per hidden layer, 256 might help with overfitting, but makes it very slow
     "n_classes": 20,  # Spoken digit classes (0-9 English/German)
-    "tau_decay": 0.80,  # Fast hidden feature detector decay (~45ms window)
+    "tau_decay": 0.85,  # Faster hidden decay
     "tau_out_decay": 0.98,  # Slow output integration decay - maybe change to 0.95 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
@@ -52,8 +52,8 @@ TRAIN_CONFIG = {
 }
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
-SWEEP_SEEDS = [3129, 1337, 67, 5792, 9060]
-SWEEP_LAYERS = [1]  # [1, 2, 3]
+SWEEP_SEEDS = [3129, 1337, 67, 5792, 9060]  # 5 random seeds
+SWEEP_LAYERS = [1]  # can be changed if more layers need to be tested
 
 EXPERIMENTS = [
     {"name": "Non-Spiking", "output_type": "non_spiking", "use_im_loss": False, "lambda_val": 0.0},
@@ -198,9 +198,9 @@ def main():
                 "best_seed_used_for_plot": best_seed_id
             }
 
-        # Generate layer-level comparison plots immediately after completing all experiments for this depth
-        plot_experiment_comparison_curves(curve_data_for_plot, curve_std_for_plot,
-                                          save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png")
+        # # Generate layer-level comparison plots immediately after completing all experiments for this depth
+        # plot_experiment_comparison_curves(curve_data_for_plot, curve_std_for_plot,
+        #                                   save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png")
 
         lambda_curves = {k: v for k, v in curve_data_for_plot.items() if "IM" in k}
         lambda_stds = {k: v for k, v in curve_std_for_plot.items() if "IM" in k}

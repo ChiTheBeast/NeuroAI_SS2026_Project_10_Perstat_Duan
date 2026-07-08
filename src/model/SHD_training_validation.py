@@ -89,15 +89,20 @@ def train_model(
                     all_hidden = torch.cat(hidden_spikes, dim=2)
                     spike_rate_epoch += torch.mean(all_hidden.float()).detach()
 
-                # Compute Loss strictly using the 2D output_logits
+                # ==========================================================
+                # LOSS CALCULATION
+                # ==========================================================
                 if output_type == "non_spiking":
+                    # non_spiking_standard_loss expects 2D logits
                     total_loss = loss_engine.non_spiking_standard_loss(output_logits, labels)
                     reg_loss_val = torch.tensor(0.0, device=device)
                 elif output_type == "spiking" and not use_im_loss:
-                    total_loss = loss_engine.spiking_standard_loss(output_logits, labels)
+                    # spiking_standard_loss expects the RAW 3D 'output' tensor!
+                    total_loss = loss_engine.spiking_standard_loss(output, labels)
                     reg_loss_val = torch.tensor(0.0, device=device)
                 elif output_type == "spiking" and use_im_loss:
-                    base_loss = loss_engine.spiking_standard_loss(output_logits, labels)
+                    # spiking_standard_loss expects the RAW 3D 'output' tensor!
+                    base_loss = loss_engine.spiking_standard_loss(output, labels)
                     im_penalty = loss_engine._compute_im_loss(mems)
                     reg_loss_val = loss_engine.lambda_im * im_penalty
                     total_loss = base_loss + reg_loss_val
