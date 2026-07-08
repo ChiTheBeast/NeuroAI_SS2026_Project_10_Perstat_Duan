@@ -39,11 +39,11 @@ MODEL_CONFIG = {
     "tau_out_decay": 0.99,  # Slow output integration decay - maybe change to 0.95 instead?
     "v_th": 1.0,  # Spiking firing threshold
     "surrogate": "superspike",  # Surrogate gradient approximation method
-    "alpha": 10.0,  # Surrogate gradient steepness parameter
+    "alpha": 100.0,  # Surrogate gradient steepness parameter
 }
 
 TRAIN_CONFIG = {
-    "learning_rate": 1e-3,
+    "learning_rate": 2e-4,  # 1e-3,
     "epochs": 100,  # Maximum training epochs
     "patience": 20,  # Early stopping patience
     "sched_patience": 8,  # Learning rate decay patience
@@ -52,7 +52,7 @@ TRAIN_CONFIG = {
 }
 
 # The SWEEP MATRIX: All experimental variations to test sequentially
-SWEEP_SEEDS = [3129, 1337, 67, 5792, 9060]  # 5 random seeds
+SWEEP_SEEDS = [3129, 1337, 67, 5892, 9060]  # 5 random seeds
 SWEEP_LAYERS = [1]  # can be changed if more layers need to be tested
 
 EXPERIMENTS = [
@@ -130,7 +130,21 @@ def main():
                     output_type=exp["output_type"],
                 ).to(device)
 
-                optimizer = optim.Adam(model.parameters(), lr=TRAIN_CONFIG["learning_rate"])
+                # optimizer = optim.Adam(model.parameters(), lr=TRAIN_CONFIG["learning_rate"])
+                # scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+                #     optimizer,
+                #     mode='max',
+                #     patience=TRAIN_CONFIG["sched_patience"],
+                #     factor=TRAIN_CONFIG["sched_factor"]
+                # )
+
+                # AFTER (Zenke's Adamax configuration):
+                optimizer = optim.Adamax(
+                    model.parameters(),
+                    lr=TRAIN_CONFIG["learning_rate"],
+                    betas=(0.9, 0.999)
+                )
+
                 scheduler = optim.lr_scheduler.ReduceLROnPlateau(
                     optimizer,
                     mode='max',
