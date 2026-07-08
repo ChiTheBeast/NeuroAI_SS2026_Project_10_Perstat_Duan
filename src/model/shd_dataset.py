@@ -11,11 +11,11 @@ N_CLASSES = 20   # 20 classes of German/English spoken digits (0-9)
 
 
 def get_shd_dataloaders(
-        data_dir: str = "./data",
-        time_steps: int = 100,  # 100 discrete time bins (10ms resolution)
-        batch_size: int = 256,  # 128 if 256 causes VRAM limitations
-        num_workers: int = 4,   # 4 is optimal/safe for Windows multiprocessing
-        reset_cache: bool = False,  # NEW: Toggle to force rebuild stale disk caches
+        data_dir: str,
+        time_steps: int,  # discrete time bins
+        batch_size: int,  # batch size
+        num_workers: int,   # number of workers for multiprocessing
+        reset_cache: bool = False,
 ):
     """
     Downloads and prepares SHD DataLoaders using the official dataset split.
