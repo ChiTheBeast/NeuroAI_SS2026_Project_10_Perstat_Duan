@@ -41,9 +41,9 @@ class RecurrentSNN(nn.Module):
         for _ in range(num_layers):
             # Feedforward weights: Input -> Hidden (or Hidden -> Hidden)
             self.ff_layers.append(nn.Linear(current_input_size, hidden_size))
-            
-            # Recurrent weights: Hidden(t-1) -> Hidden(t)
-            self.rec_layers.append(nn.Linear(hidden_size, hidden_size))
+
+            # Recurrent weights drop the bias to prevent redundancy
+            self.rec_layers.append(nn.Linear(hidden_size, hidden_size, bias=False))
             
             # The LIF cell for this layer
             self.lif_layers.append(

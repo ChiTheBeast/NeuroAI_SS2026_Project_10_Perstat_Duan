@@ -108,19 +108,19 @@ def get_shd_dataloaders(
     return train_loader, val_loader, test_loader
 
 
-# def _collate_fn(batch):
-#     frames, labels = zip(*batch)
-#     frames = [torch.tensor(f, dtype=torch.float32).squeeze(1) for f in frames]
-#     spikes = torch.stack(frames, dim=0).permute(1, 0, 2)
-#     spikes = spikes.clamp(0, 1)
-#     labels = torch.tensor(labels, dtype=torch.long)
-#     return spikes, labels
-
-
 def _collate_fn(batch):
     frames, labels = zip(*batch)
     frames = [torch.tensor(f, dtype=torch.float32).squeeze(1) for f in frames]
     spikes = torch.stack(frames, dim=0).permute(1, 0, 2)
+    spikes = spikes.clamp(0, 1)
     labels = torch.tensor(labels, dtype=torch.long)
     return spikes, labels
+
+#
+# def _collate_fn(batch):
+#     frames, labels = zip(*batch)
+#     frames = [torch.tensor(f, dtype=torch.float32).squeeze(1) for f in frames]
+#     spikes = torch.stack(frames, dim=0).permute(1, 0, 2)
+#     labels = torch.tensor(labels, dtype=torch.long)
+#     return spikes, labels
 
