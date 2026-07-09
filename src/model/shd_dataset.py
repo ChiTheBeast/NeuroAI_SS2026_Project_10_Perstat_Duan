@@ -116,11 +116,4 @@ def _collate_fn(batch):
     labels = torch.tensor(labels, dtype=torch.long)
     return spikes, labels
 
-#
-# def _collate_fn(batch):
-#     frames, labels = zip(*batch)
-#     frames = [torch.tensor(f, dtype=torch.float32).squeeze(1) for f in frames]
-#     spikes = torch.stack(frames, dim=0).permute(1, 0, 2)
-#     labels = torch.tensor(labels, dtype=torch.long)
-#     return spikes, labels
 

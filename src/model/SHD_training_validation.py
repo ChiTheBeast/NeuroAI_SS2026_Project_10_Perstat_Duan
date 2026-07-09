@@ -86,9 +86,12 @@ def train_model(
                 total_train += labels.size(0)
 
                 if hidden_spikes is not None and len(hidden_spikes) > 0:
-                    all_hidden = torch.cat(hidden_spikes, dim=2)
-                    spike_rate_epoch += torch.mean(all_hidden.float()).detach()
+                    # Calculate sum and count mathematically to avoid torch.cat() memory spikes
+                    total_spikes = sum(layer_spikes.float().sum() for layer_spikes in hidden_spikes)
+                    total_elements = sum(layer_spikes.numel() for layer_spikes in hidden_spikes)
 
+                    batch_mean_rate = total_spikes / total_elements
+                    spike_rate_epoch += batch_mean_rate.detach()
                 # ==========================================================
                 # LOSS CALCULATION
                 # ==========================================================
