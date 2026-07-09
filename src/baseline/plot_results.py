@@ -143,6 +143,10 @@ def plot_convergence_curves(data, save_dir='results/'):
         
         ax.plot(epochs, mean_acc, label=label, color=color, linestyle=style, linewidth=2.5)
         ax.fill_between(epochs, mean_acc - std_acc, mean_acc + std_acc, color=color, alpha=0.15)
+
+        # # NEW: Plot the final Test Accuracy as a horizontal line
+        # if test_acc is not None:
+        # plt.axhline(y=test_acc, color='red', linestyle='--', linewidth=2, label=f'Final Test Acc ({test_acc:.2f}%)')
         
     ax.set_title('Validation Accuracy Convergence (Mean ± Std Dev)', fontsize=14, fontweight='bold')
     ax.set_xlabel('Epoch', fontsize=12)
