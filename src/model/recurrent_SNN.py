@@ -165,15 +165,17 @@ class RecurrentSNN(nn.Module):
         if return_metrics:
             stacked_hid_mems = [torch.stack(m, dim=0) for m in all_hid_mems]
             stacked_hid_spikes = [torch.stack(s, dim=0) for s in all_hid_spikes]
-            stacked_out_mems = torch.stack(all_out_mems, dim=0)
 
-            # The Information Maximization (IM) Loss targets the membrane potentials
-            # We must pass the membranes of all layers that are supposed to fire
-            mems_for_im_loss = stacked_hid_mems.copy()
-            if self.output_type == 'spiking':
-                mems_for_im_loss.append(stacked_out_mems)
+            # The Information Maximization (IM) Loss targets the membrane potentials.
+            # We explicitly exclude the output layer.
+            # If we have > 1 layer, we also exclude the first encoding layer. Because why we are interested in IM loss
+            # its behavior in mmore hidden layers
+            # Since you are using 1 layer, it will safely capture just your single hidden layer.
+            if self.num_layers > 1:
+                mems_for_im_loss = stacked_hid_mems[1:]
+            else:
+                mems_for_im_loss = stacked_hid_mems.copy()
 
             return out_history, mems_for_im_loss, stacked_hid_spikes
 
         return out_history
-
