@@ -1,13 +1,26 @@
+import copy
 import torch
 import torch.nn as nn
 import torch.optim as optim
 # from src.baseline.randman_dataset import get_randman_loaders # Your file from Step 2
 from src.baseline.two_layer_MLP import TwoLayerSNN         # Assuming you saved the model here
 from src.baseline.eval_acc_and_speed import evaluate_model, ConvergenceSpeedTracker # Injecting your utilities!
-from src.loss_functions import LossFunctions
+from src.baseline.loss_functions import LossFunctions
+from src.evaluation_metrics import NetworkDiagnostics
 
 # def train_baseline(experiment_mode="spiking_rate", epochs=15):
-def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loader, features, lambda_im=0.1):
+def train_baseline(
+        experiment_mode, 
+        epochs, 
+        train_loader, 
+        val_loader, 
+        test_loader, 
+        features, 
+        lambda_im=0.1,
+        patience=10,          # Patience epoch threshold
+        tau_hidden=0.85,      # Decoupled hidden decay
+        tau_output=0.75       # Decoupled output decay
+):
     """
     experiment_mode options: 
       - "non_spiking_mean" (Model A)
@@ -17,13 +30,14 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
-    # # 1. Load Data
-    # BATCH_SIZE = 64
-    # TIME_STEPS = 50 # Reduced slightly for faster baseline testing
-    # train_loader, val_loader, test_loader, features = get_randman_loaders(batch_size=BATCH_SIZE, time_steps=TIME_STEPS)
-    
     # 2. Initialize Model & Optimizer
-    model = TwoLayerSNN(input_size=features, hidden_size=128, output_size=10).to(device) # create new brain (reset)
+    model = TwoLayerSNN(
+        input_size=features, 
+        hidden_size=128, 
+        output_size=10,
+        tau_hidden=tau_hidden, # <--- UPDATED
+        tau_output=tau_output  # <--- UPDATED
+    ).to(device) # create new brain (reset)
     # criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-3) # Learning Rate is Standard, Not Optimized: standard Adam optimizer with a learning rate of 1e-3. While safe, this often means the network takes small, careful steps. Reaching 85% on a dataset this complex with this architecture would likely require 100+ epochs, not 15.
     
@@ -44,19 +58,25 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
     is_spiking = False if experiment_mode == "non_spiking_mean" else True
     eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
 
-    # # Trackers for our new metrics
-    # history_loss = []
-    # hidden_spike_rates = []
-    # output_spike_rates = []
+    # --- PATIENCE TRACKING VARIABLES ---
+    best_val_acc = -1.0
+    best_model_weights = None
+    patience_counter = 0
 
     # Dictionary to hold all our crucial metrics
     metrics = {
-        "accuracy_history": [],
+        "train_acc_history": [],
+        "val_acc_history": [],
         "loss_history": [],
         "hidden_spike_rate": [],
         "output_spike_rate": [],
+        # Deep Diagnostic Histories over Epochs:
+        "sparsity_history": [],
+        "entropy_history": [],
+        "dead_neurons_history": [],
         "final_test_accuracy": 0.0,
-        "training_time": 0.0
+        "training_time": 0.0,
+        "stopped_epoch": epochs
     }
     
     # # Determine the evaluation mode for your colleague's function
@@ -104,6 +124,8 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
     # Track spikes to calculate the Mean Firing Rate
         total_hidden_sr = 0.0
         total_out_sr = 0.0
+        train_correct = 0 # <--- ADDED 
+        train_total = 0   # <--- ADDED
         
         for x_batch, y_batch in train_loader:
             x_batch, y_batch = x_batch.to(device), y_batch.to(device)
@@ -135,18 +157,24 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
                 # Grab the last timestep [-1] and multiply by 10.0.
                 # logits = out_mem[-1] * 10.0 
                 # loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
-                
+                _, predicted = logits.max(1)
             elif experiment_mode == "spiking_rate":
+                spike_counts = out_spikes.sum(dim=0)
                 loss = loss_engine.spiking_standard_loss(out_spikes, y_batch)
-                
+                _, predicted = spike_counts.max(1)
             elif experiment_mode == "spiking_im":
+                spike_counts = out_spikes.sum(dim=0)
                 # We strictly pass ONLY hid_mem (as a list) as per the paper's instructions!
                 loss = loss_engine.spiking_im_loss(out_spikes, [hid_mem], y_batch)
+                _, predicted = spike_counts.max(1)
 
             # loss = criterion(network_output, y_batch)
             loss.backward()
             optimizer.step()
             running_loss += loss.item()
+
+            train_total += y_batch.size(0)
+            train_correct += predicted.eq(y_batch).sum().item()
 
             # --- SPIKE RATE CALCULATION ---
             # mathematical mean of binary tensor = firing probability
@@ -154,22 +182,56 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
             if is_spiking:
                 total_out_sr += out_spikes.mean().item()
 
-        # 2. Evaluate on VALIDATION Set
+        # Calculate Epoch Training Accuracy
+        train_acc = 100. * train_correct / train_total
+        metrics["train_acc_history"].append(train_acc)
+        
+        # --- VALIDATION EVALUATION & DIAGNOSTICS PROFILING ---
         val_acc = evaluate_model(model, val_loader, device, output_type=eval_type, time_dim=0)
         tracker.end_epoch(epoch + 1, val_acc)
         
         # test_acc = evaluate_model(model, test_loader, device, output_type=eval_type, time_dim=0) # test against the Test Loader for the baseline
         # tracker.end_epoch(epoch + 1, test_acc)         # Stop the timer and log the accuracy!
+
+        # Profile population diagnostics on validation set
+        diag = NetworkDiagnostics(num_neurons=128)
+        model.eval()
+        with torch.no_grad():
+            val_input_spikes = 0
+            for val_x, _ in val_loader:
+                val_x = val_x.to(device).transpose(0, 1)
+                val_input_spikes += val_x.sum().item()
+                _, _, v_hid_spikes, v_hid_mem = model(val_x, spiking_output=is_spiking)
+                diag.update(v_hid_spikes, v_hid_mem)
+                
+        diag_stats = diag.get_metrics(val_input_spikes, features, 10, len(val_loader.dataset), x_batch.size(0))
         
         # 3. Log epoch metrics
         avg_loss = running_loss / len(train_loader)
         metrics["loss_history"].append(avg_loss)
-        metrics["accuracy_history"].append(val_acc)
+        metrics["val_acc_history"].append(val_acc)
         metrics["hidden_spike_rate"].append((total_hidden_sr / len(train_loader)) * 100)
         metrics["output_spike_rate"].append((total_out_sr / len(train_loader)) * 100)
+
+        metrics["sparsity_history"].append(diag_stats["sparsity"] * 100)
+        metrics["entropy_history"].append(diag_stats["population_entropy"])
+        metrics["dead_neurons_history"].append(diag_stats["zero_output_fraction"] * 100)
         
         if (epoch + 1) % 10 == 0 or (epoch + 1) == epochs:
-            print(f"  Epoch [{epoch+1:02d}/{epochs}] | Loss: {avg_loss:.4f} | Val Acc: {val_acc:.2f}% | Hidden Firing Rate: {metrics['hidden_spike_rate'][-1]:.2f}%")
+            print(f"  Epoch [{epoch+1:02d}/{epochs}] | Loss: {avg_loss:.4f} | Train Acc: {train_acc:.1f}% | Val Acc: {val_acc:.2f}% | Hidden Firing Rate: {metrics['hidden_spike_rate'][-1]:.2f}%")
+    
+        # --- PATIENCE CHECK ---
+        if val_acc > best_val_acc:
+            best_val_acc = val_acc
+            best_model_weights = copy.deepcopy(model.state_dict())
+            patience_counter = 0
+        else:
+            patience_counter += 1
+            if patience_counter >= patience:
+                print(f"  [INFO] Early stopping triggered at Epoch {epoch+1} (No improvement for {patience} epochs).")
+                metrics["stopped_epoch"] = epoch + 1
+                break
+
     # # Extract the peak accuracy from the report to return to main.py
     # report = tracker.get_benchmark_report()
     # peak_acc = float(report["Peak Accuracy Achieved"].replace("%", ""))
@@ -187,12 +249,20 @@ def train_baseline(experiment_mode, epochs, train_loader, val_loader, test_loade
 
     # return results
 
+    # 3. Restore absolute best checkpoint weights before testing
+    if best_model_weights is not None:
+        model.load_state_dict(best_model_weights)
+
     # 4. Final Unbiased TEST Set Evaluation
     metrics["final_test_accuracy"] = evaluate_model(model, test_loader, device, output_type=eval_type, time_dim=0)
+    metrics["final_val_accuracy"] = evaluate_model(model, val_loader, device, output_type=eval_type, time_dim=0)
     # metrics["training_time"] = tracker.get_benchmark_report()["Total Training Duration"]
     metrics["training_time"] = sum(tracker.time_history)
+
+    # <--- ADDED: Prints Test Acc immediately after finishing/early stopping
+    print(f"  [INFO] Training Complete! Best Val Accuracy: {metrics['final_val_accuracy']:.2f}% | Best Test Acc: {metrics['final_test_accuracy']:.2f}%")
     
-    return metrics
+    return metrics, model
         
 #         print(f"Epoch [{epoch+1:02d}/{epochs}] - Loss: {running_loss/len(train_loader):.4f} - Test Acc: {test_acc:.2f}%")
 

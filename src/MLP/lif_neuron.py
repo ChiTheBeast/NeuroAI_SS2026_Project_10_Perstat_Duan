@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 from src.surrogate_gradient import SpikingActivation
+import matplotlib.pyplot as plt  # only needed for the LIF behavior test
 
 
 class LIFNeuron(nn.Module):

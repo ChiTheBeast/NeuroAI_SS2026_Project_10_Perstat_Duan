@@ -1,4 +1,0 @@
-randman @ git+https://github.com/fzenke/randman.git
-snntorch
-torch
-matplotlib

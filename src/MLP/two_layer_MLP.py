@@ -4,7 +4,7 @@ from src.baseline.lif_neuron import LIFNeuron
 
 
 class TwoLayerSNN(nn.Module):
-    def __init__(self, input_size, hidden_size, output_size, tau_decay=0.8, v_th=1.0, surrogate='superspike'): # tau_decay: membran potential
+    def __init__(self, input_size, hidden_size, output_size, tau_hidden=0.85, tau_output=0.75, v_th=1.0, surrogate='superspike'): # tau_decay: membran potential
         super(TwoLayerSNN, self).__init__()
         
         # 1. Synaptic Layers (Linear Transformations) (input layer: fc1)
@@ -12,14 +12,14 @@ class TwoLayerSNN(nn.Module):
         self.fc2 = nn.Linear(hidden_size, output_size)
         
         # 2. Spiking Layers (hidden layer lif1)
-        self.lif1 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
+        self.lif1 = LIFNeuron(tau_decay=tau_hidden, v_th=v_th, surrogate_method=surrogate)
         
         # For the baseline "Spiking Output", this remains a LIF neuron. (output layer: fc2, lif2)
         # For the "Non-Spiking Output" baseline, you would simply bypass this or use a standard LeakyReLU.
-        self.lif2 = LIFNeuron(tau_decay=tau_decay, v_th=v_th, surrogate_method=surrogate)
+        self.lif2 = LIFNeuron(tau_decay=tau_output, v_th=v_th, surrogate_method=surrogate)
 
         # Save tau_decay for the non-spiking Leaky Integrator mode
-        self.tau_decay = tau_decay
+        self.tau_output = tau_output
 
     """
         parameter explaination:
@@ -53,7 +53,7 @@ class TwoLayerSNN(nn.Module):
             mem = torch.zeros_like(current2[0])
             
             for t in range(time_steps):
-                mem = (self.tau_decay * mem) + current2[t]
+                mem = (self.tau_output * mem) + current2[t]
                 mem2_outputs.append(mem)
                 
             mem2_stacked = torch.stack(mem2_outputs, dim=0)
