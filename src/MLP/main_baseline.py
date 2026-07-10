@@ -3,12 +3,12 @@ import json
 import os
 import torch
 from datetime import datetime
-from src.baseline.train_baseline import train_baseline
-from src.baseline.eval_acc_and_speed import set_seed
-from src.baseline.randman_dataset import get_randman_loaders # <--- Moved here!
+from src.MLP.train_baseline import train_baseline
+from src.MLP.eval_acc_and_speed import set_seed
+from src.MLP.randman_dataset import get_randman_loaders # <--- Moved here!
 
 # Import your brand new plot features!
-from src.baseline.plot_results import (
+from src.MLP.plot_results import (
     plot_test_accuracy_bar, 
     plot_convergence_curves, 
     plot_diagnostics_over_epochs, 

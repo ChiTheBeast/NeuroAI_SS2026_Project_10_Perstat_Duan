@@ -6,10 +6,10 @@ import os
 import csv
 
 # Import your custom modules
-from src.model.recurrent_SNN import RecurrentSNN
-from src.model.shd_dataset import get_shd_dataloaders
-from src.model.SHD_training_validation import train_model
-from src.model.plot_results import (
+from src.recurrent.recurrent_SNN import RecurrentSNN
+from src.recurrent.shd_dataset import get_shd_dataloaders
+from src.recurrent.SHD_training_validation import train_model
+from src.recurrent.plot_results import (
     plot_experiment_comparison_curves,
     plot_peak_accuracy_bar,
     plot_test_accuracy_bar,
