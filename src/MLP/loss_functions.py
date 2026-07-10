@@ -47,6 +47,8 @@ class LossFunctions(nn.Module):
             # target = self.v_th / 2.0 
             im_loss += (u_bar - target_v) ** 2
 
+#######################################################################################################
+
         # # We revert to the paper's true target. 
         # # Fighting the leak to maintain 1.0 average forces ~50% firing!
         # target_v = self.v_th

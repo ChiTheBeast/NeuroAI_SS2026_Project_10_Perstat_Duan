@@ -18,52 +18,17 @@ def pad_to_max_length(histories):
     return np.array(padded)
 
 def load_latest_results():
-    """Finds and loads the most recent JSON file in the results folder."""
-    list_of_files = glob.glob('results/*.json')
+    """Finds and loads the most recent JSON file in the results_chi folder."""
+    list_of_files = glob.glob('results_chi/*.json')
     if not list_of_files:
-        raise FileNotFoundError("No JSON result files found in the 'results' directory.")
+        raise FileNotFoundError("No JSON result files found in the 'results_chi' directory.")
     latest_file = max(list_of_files, key=os.path.getctime)
     print(f"[INFO] Loading data from: {latest_file}")
     with open(latest_file, 'r') as f:
         return json.load(f)
 
-# ---------------------------------------------------------
-# PLOT 1: Test Accuracy Bar Chart (Mean + Std Dev)
-# ---------------------------------------------------------
-# def plot_test_accuracy_bar(data, save_dir='results/'):
-#     configs = {
-#         "non_spiking_mean": "Non-Spiking\n(ANN)",
-#         "spiking_rate": "Spiking\nBaseline",
-#         "spiking_im_lam_0.05": "Spiking +\nIM-Loss (λ=0.05)"
-#     }
-    
-#     labels, means, stds = [], [], []
-#     for key, label in configs.items():
-#         if key in data and data[key]["test_accs"]:
-#             labels.append(label)
-#             means.append(np.mean(data[key]["test_accs"]))
-#             stds.append(np.std(data[key]["test_accs"]))
-            
-#     fig, ax = plt.subplots(figsize=(8, 6))
-#     colors = ['#7f8c8d', '#2980b9', '#27ae60']
-    
-#     bars = ax.bar(labels, means, yerr=stds, capsize=8, color=colors, alpha=0.85, edgecolor='black', width=0.55)
-    
-#     ax.set_ylabel('Test Accuracy (%)', fontsize=12, fontweight='bold')
-#     ax.set_title('Test Accuracy Comparison (Mean ± Std Dev)', fontsize=14, fontweight='bold')
-#     ax.grid(axis='y', linestyle='--', alpha=0.5)
-#     ax.set_ylim(0, max(means) + max(stds) + 10)
-    
-#     for bar, mean, std in zip(bars, means, stds):
-#         ax.text(bar.get_x() + bar.get_width()/2.0, bar.get_height() + std + 1, 
-#                 f"{mean:.1f}%", ha='center', va='bottom', fontweight='bold', fontsize=11)
-        
-#     plt.tight_layout()
-#     plt.savefig(os.path.join(save_dir, "plot_1_test_accuracy.png"), dpi=300)
-#     plt.close()
-#     print(f"[PLOT] Saved: plot_1_test_accuracy.png")
 
-def plot_test_accuracy_bar(data, save_dir='results/'):
+def plot_test_accuracy_bar(data, save_dir='results_chi/'):
     labels, means, stds, colors = [], [], [], []
     
     # 1. Non-Spiking Baseline
@@ -122,7 +87,7 @@ def plot_test_accuracy_bar(data, save_dir='results/'):
 # ---------------------------------------------------------
 # PLOT 2: Convergence Curves with Shaded Variance
 # ---------------------------------------------------------
-def plot_convergence_curves(data, save_dir='results/'):
+def plot_convergence_curves(data, save_dir='results_chi/'):
     fig, ax = plt.subplots(figsize=(10, 6))
     
     configs = {
@@ -162,7 +127,7 @@ def plot_convergence_curves(data, save_dir='results/'):
 # ---------------------------------------------------------
 # PLOT 3: Diagnostics (Firing Rate, Entropy, Dead Neurons)
 # ---------------------------------------------------------
-def plot_diagnostics_over_epochs(data, save_dir='results/'):
+def plot_diagnostics_over_epochs(data, save_dir='results_chi/'):
     fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize=(10, 10), sharex=True)
     
     configs = {
@@ -217,7 +182,7 @@ def plot_diagnostics_over_epochs(data, save_dir='results/'):
 # ---------------------------------------------------------
 # PLOT 4: Spike Raster & Membrane Traces
 # ---------------------------------------------------------
-def generate_raster_and_traces(model, val_loader, device, save_dir='results/'):
+def generate_raster_and_traces(model, val_loader, device, save_dir='results_chi/'):
     """Takes a live trained model and uses snnTorch to plot its physical dynamics."""
     model.eval()
     

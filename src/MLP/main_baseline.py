@@ -20,13 +20,13 @@ CONFIG = {
     "epochs": 200,
     "batch_size": 64,
     "time_steps": 50,
-    "n_samples": 5000,       # <--- ADDED!
+    "n_samples": 1000,       # <--- ADDED!
     "tau_hidden": 0.85,      # <--- ADDED!
-    "tau_output": 0.75,      # <--- ADDED!
-    "seeds": [9282, 3323, 965, 31, 3],
-    # 'seeds': [965, 31, 3],
-    "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
-    # "lambda": [0.1, 0.5, 2.0]
+    "tau_output": 0.95,      # <--- ADDED!
+    # "seeds": [9282, 3323, 965, 31, 3],
+    'seeds': [965, 31, 3],
+    # "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
+    "lambda": [0.1, 0.5, 2.0]
 }
 
 
@@ -168,17 +168,17 @@ def run_experiments():
     print(summary_text)
 
     # --- SAVE TO FILES ---
-    save_dir = "results"
-    os.makedirs("results", exist_ok=True)
+    save_dir = "results_chi"
+    os.makedirs("results_chi", exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     
     # Save the raw data for plotting
-    json_path = f"results/experiment_data_{timestamp}.json"
+    json_path = f"results_chi/experiment_data_{timestamp}.json"
     with open(json_path, "w") as f:
         json.dump(results, f, indent=4)
         
     # Save the readable terminal summary
-    txt_path = f"results/summary_{timestamp}.txt"
+    txt_path = f"results_chi/summary_{timestamp}.txt"
     with open(txt_path, "w") as f:
         f.write(summary_text)
 
@@ -194,7 +194,7 @@ def run_experiments():
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         generate_raster_and_traces(trained_raster_model, raster_val_loader, device, save_dir)
 
-    print(f"\n[INFO] Results successfully saved to /results folder!")
+    print(f"\n[INFO] Results successfully saved to /results_chi folder!")
 
 if __name__ == "__main__":
     run_experiments()
