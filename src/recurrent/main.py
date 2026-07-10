@@ -24,7 +24,7 @@ from src.recurrent.plot_results import (
 
 DATA_CONFIG = {
     "data_dir": "./data",
-    "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
+    "time_steps": 150,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
     "batch_size": 128,  # Reduce to 128 if VRAM runs out
     "num_workers": 8,  # Optimal/safe for Windows multiprocessing, 4 if there are problems with VRAM
     "reset_cache": False,    # Set to True ONCE if you modify preprocessing/transforms!

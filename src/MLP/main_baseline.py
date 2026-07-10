@@ -26,7 +26,7 @@ CONFIG = {
     # "seeds": [9282, 3323, 965, 31, 3],
     'seeds': [965, 31, 3],
     # "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
-    "lambda": [0.1, 0.5, 2.0]
+    "lambda": [0.05, 0.1, 0.5, 2.0, 5.0]
 }
 
 
@@ -51,7 +51,8 @@ def run_experiments():
     }
 
     results = {
-        "non_spiking_mean": template_dict(),
+        # "non_spiking_mean": template_dict(),
+        "non_spiking_max": template_dict(),
         "spiking_rate": template_dict(),
     }
 
@@ -79,7 +80,8 @@ def run_experiments():
         )
 
         # Build the exact sequence of experiments to run for this seed
-        experiments = [("non_spiking_mean", None), ("spiking_rate", None)]
+        # experiments = [("non_spiking_mean", None), ("spiking_rate", None)]
+        experiments = [("non_spiking_max", None), ("spiking_rate", None)]
         for lam in CONFIG["lambda"]:
             experiments.append(("spiking_im", lam))
 

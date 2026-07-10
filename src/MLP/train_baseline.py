@@ -55,8 +55,11 @@ def train_baseline(
     # is_spiking = False if experiment_mode == "non_spiking_mean" else True
     # eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
 
-    is_spiking = False if experiment_mode == "non_spiking_mean" else True
-    eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
+    # is_spiking = False if experiment_mode == "non_spiking_mean" else True
+    # eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
+    # <--- SUPERVISOR FIX: Setup evaluation type
+    is_spiking = False if experiment_mode == "non_spiking_max" else True
+    eval_type = "linear_max" if experiment_mode == "non_spiking_max" else "spiking"
 
     # --- PATIENCE TRACKING VARIABLES ---
     best_val_acc = -1.0
@@ -134,29 +137,28 @@ def train_baseline(
             optimizer.zero_grad()
             
             # forward pass: pass our dynamic flag to the network
-            # out_spikes, out_mem, hid_spikes, _ = model(x_batch, spiking_output=is_spiking)     
             out_spikes, out_mem, hid_spikes, hid_mem = model(x_batch, spiking_output=is_spiking)
 
-            # if experiment_mode == "spiking_rate":
-            #     # THE FIX: Use .sum() instead of .mean() for strong gradients!
-            #     network_output = out_spikes.sum(dim=0) 
-            # elif experiment_mode == "non_spiking_mean":
-            #     network_output = out_mem.mean(dim=0)
             
             # ==========================================
             # APPLY THE LOSS ENGINE DYNAMICALLY
             # ==========================================
             # if experiment_mode == "non_spiking_mean":
-            if experiment_mode == "non_spiking_mean":
-                # Out_mem is bounded by time, so we average it over time first
-                logits = out_mem.mean(dim=0) 
-                # logits = out_mem.sum(dim=0) # <--- Now both use .sum()
-                loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
-                # loss = loss_engine.non_spiking_standard_loss(out_mem, y_batch)
+            #     # Out_mem is bounded by time, so we average it over time first
+            #     logits = out_mem.mean(dim=0) 
+            #     # logits = out_mem.sum(dim=0) # <--- Now both use .sum()
+            #     loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
+            #     # loss = loss_engine.non_spiking_standard_loss(out_mem, y_batch)
 
-                # Grab the last timestep [-1] and multiply by 10.0.
-                # logits = out_mem[-1] * 10.0 
-                # loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
+            #     # Grab the last timestep [-1] and multiply by 10.0.
+            #     # logits = out_mem[-1] * 10.0 
+            #     # loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
+            #     _, predicted = logits.max(1)
+
+            if experiment_mode == "non_spiking_max":
+                # <--- SUPERVISOR FIX: Max over time!
+                logits, _ = out_mem.max(dim=0) 
+                loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
                 _, predicted = logits.max(1)
             elif experiment_mode == "spiking_rate":
                 spike_counts = out_spikes.sum(dim=0)
