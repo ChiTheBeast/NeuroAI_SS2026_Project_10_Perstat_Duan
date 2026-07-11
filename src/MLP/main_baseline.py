@@ -20,13 +20,13 @@ CONFIG = {
     "epochs": 200,
     "batch_size": 64,
     "time_steps": 50,
-    "n_samples": 1000,       # <--- ADDED!
+    "n_samples": 5000,       # <--- ADDED!
     "tau_hidden": 0.85,      # <--- ADDED!
-    "tau_output": 0.95,      # <--- ADDED!
-    # "seeds": [9282, 3323, 965, 31, 3],
-    'seeds': [965, 31, 3],
+    "tau_output": 0.75,      # <--- ADDED!
+    "seeds": [9282, 3323, 965, 31, 3],
+    # 'seeds': [965, 31, 3],
     # "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
-    "lambda": [0.05, 0.1, 0.5, 2.0, 5.0]
+    "lambda": [0.1, 2.0]
 }
 
 

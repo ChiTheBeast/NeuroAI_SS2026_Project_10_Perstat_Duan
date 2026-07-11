@@ -14,17 +14,36 @@ This project investigates whether the Information Maximization (IM) Loss, origin
 
 ## 2. Repository Structure
 The repository is structured as follows:
-* `src/`: Contains all source code for the models, metrics, and training loops.
-  * `MLP/`: Contains the core models (`two_layer_MLP.py`, `lif_neuron.py`), dataset loaders (`randman_dataset.py`), and the main execution script (`main_baseline.py`).
-  * `loss_functions.py`: Contains the implementation of Cross-Entropy and the Per-Neuron IM-Loss.
-  * `evaluation_metrics.py`: Contains the `NetworkDiagnostics` class for tracking sparsity, entropy, and dead neurons.
-  * `plot_results.py`: Handles the generation of all academic plots (accuracy, convergence, traces).
-* `results_chi/`: Auto-generated folder where JSON execution logs, terminal summaries, and `.png` plots are saved.
-* `technical_note.md`: Summarizes the scientific methods, key findings, and limitations of this project.
-* `requirements.txt`: Python dependencies required to run the environment.
+
+* `results_chi/` & `results/`: Output directories where JSON experiment logs, text summaries, and generated matplotlib figures are automatically saved.
+* `src/`: Core source code directory:
+  * `MLP/`: Repository for 2_layer_MLP 
+    * `eval_acc_and_speed.py`, `plot_results.py`: Universal utilities for tracking convergence, calculating sparsity/entropy, and generating publication plots.
+    * `train_baseline.py` & `main_baseline.py`: The execution engines for the 2-layer MLP on the Randman dataset.
+    * `lif_neuron.py` & `two_layer_MLP.py`: The feedforward network architectures.
+    * `loss_functions.py`: Contains our implemented Cross-Entropy and mathematically rigorous Per-Neuron IM-Loss.
+  * `evaluation_metrics.py`: 
+  * `randman/`: Contains the standalone dataset generation logic.
+  * `recurrent/`: Contains the isolated logic for the Recurrent SNNs trained on the SHD dataset, including specialized RSNN LIF neurons (`lif_neuron_rsnn.py`) and temporal sequence batching.
 
 ## 3. How to Run
-**Prerequisites:** Python 3.9+ is recommended. 
+The project requires **Python 3.12**. You can recreate the environment using either Conda or pip.
 1. Install the required dependencies:
-   ```bash
-   pip install -r requirements.txt
+```bash
+# Using pip (Recommended for quick setup):
+pip install -r requirements.txt
+
+# Alternatively, using Conda:
+conda create --name neuroai_snn python=3.12
+conda activate neuroai_snn
+pip install -r requirements.txt
+```
+
+## 4. Author Contribution:
+- **Zhaocong Duan** wrote the data generation pipelines for the Randman dataset, implemented the mathematically rigorous Per-Neuron Information Maximization loss, built the automated plotting/evaluation suite, and optimized the feedforward Spiking MLP baseline architectures.  
+- **Yona Perstat** implemented the multi-layer Recurrent SNN architecture, integrated the Spiking Heidelberg Digits (SHD) dataset, structured the evaluation matrices for sequence processing, and explored Continuous Linear vs. Leaky Integrator readouts.  
+- All authors contributed to the code debbuging, modification, refactoring and refining.
+- All authors contributed to the project planning, debugging, and the final presentation design.  
+
+## 5. Documantation of LLM Usage
+We mainly used Google Gemini (3.1 Pro/Extended thinking) to assist in codebase debugging, refactoring repetitive boilerplate code, generating the matplotlib visualization scripts, and verifying the mathematical derivatives. It was also used to analyze the theoretical implications of applying static-image IM-Loss to temporal coincidence detection networks. We manually reviewed, tested, and validated all generated code.

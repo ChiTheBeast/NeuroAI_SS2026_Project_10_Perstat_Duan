@@ -24,7 +24,7 @@ from src.recurrent.plot_results import (
 
 DATA_CONFIG = {
     "data_dir": "./data",
-    "time_steps": 150,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
+    "time_steps": 100,  # 100 discrete time bins (10ms resolution per bin over 1000ms audio)
     "batch_size": 128,  # Reduce to 128 if VRAM runs out
     "num_workers": 8,  # Optimal/safe for Windows multiprocessing, 4 if there are problems with VRAM
     "reset_cache": False,    # Set to True ONCE if you modify preprocessing/transforms!
@@ -44,7 +44,7 @@ MODEL_CONFIG = {
 
 TRAIN_CONFIG = {
     "learning_rate": 2e-4,  # 1e-3,
-    "epochs": 100,  # Maximum training epochs
+    "epochs": 200,  # Maximum training epochs
     "patience": 20,  # Early stopping patience
     "sched_patience": 8,  # Learning rate decay patience
     "sched_factor": 0.5,  # Learning rate decay multiplier

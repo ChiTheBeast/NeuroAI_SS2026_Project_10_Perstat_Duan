@@ -31,12 +31,19 @@ def load_latest_results():
 def plot_test_accuracy_bar(data, save_dir='results_chi/'):
     labels, means, stds, colors = [], [], [], []
     
+    # # 1. Non-Spiking Baseline
+    # if "non_spiking_mean" in data and data["non_spiking_mean"]["test_accs"]:
+    #     labels.append("Non-Spiking Output\n(Mean)")
+    #     means.append(np.mean(data["non_spiking_mean"]["test_accs"]))
+    #     stds.append(np.std(data["non_spiking_mean"]["test_accs"]))
+    #     colors.append('#7f8c8d') # Gray
+
     # 1. Non-Spiking Baseline
-    if "non_spiking_mean" in data and data["non_spiking_mean"]["test_accs"]:
-        labels.append("Non-Spiking Output\n(Mean)")
-        means.append(np.mean(data["non_spiking_mean"]["test_accs"]))
-        stds.append(np.std(data["non_spiking_mean"]["test_accs"]))
-        colors.append('#7f8c8d') # Gray
+    if "non_spiking_max" in data and data["non_spiking_max"]["test_accs"]:
+        labels.append("Non-Spiking Output\n(max)")
+        means.append(np.mean(data["non_spiking_max"]["test_accs"]))
+        stds.append(np.std(data["non_spiking_max"]["test_accs"]))
+        colors.append('#7f8c8d') # Gray    
         
     # 2. Spiking Baseline
     if "spiking_rate" in data and data["spiking_rate"]["test_accs"]:
@@ -91,7 +98,8 @@ def plot_convergence_curves(data, save_dir='results_chi/'):
     fig, ax = plt.subplots(figsize=(10, 6))
     
     configs = {
-        "non_spiking_mean": ("Non-Spiking", "#7f8c8d", "--"),
+        # "non_spiking_mean": ("Non-Spiking", "#7f8c8d", "--"),
+        "non_spiking_max": ("Non-Spiking", "#7f8c8d", "--"),
         "spiking_rate": ("Spiking Baseline", "#2980b9", "-"),
         "spiking_im_lam_0.1": ("IM-Loss (λ=0.1)", "#27ae60", "-"),
         "spiking_im_lam_2.0": ("IM-Loss (λ=2.0)", "#196F3D", "-")
