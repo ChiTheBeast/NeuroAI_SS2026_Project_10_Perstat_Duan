@@ -32,32 +32,34 @@ class LossFunctions(nn.Module):
 
         im_loss = 0.0
 
-        # # --- THE HARD RESET FIX ---
-        # # A perfectly active neuron bouncing between 0 and v_th averages at (v_th / 2)
-        # target_v = self.v_th / 2.0
-
-        # for mem in layers_mem_list:
-        #     # Calculate U_bar: global mean across Time, Batch, and Neurons for layer l
-        #     u_bar = mem.mean()
-
-        #     # # Accumulated squared deviation from the firing threshold
-        #     # im_loss += (u_bar - self.v_th) ** 2
-
-        #     # TARGET IS V_TH / 2.0 (i.e., 0.5) to account for Hard Reset physics
-        #     # target = self.v_th / 2.0 
-        #     im_loss += (u_bar - target_v) ** 2
-
-        # We revert to the paper's true target. 
-        # Fighting the leak to maintain 1.0 average forces ~50% firing!
-        target_v = self.v_th
+        # --- THE HARD RESET FIX ---
+        # A perfectly active neuron bouncing between 0 and v_th averages at (v_th / 2)
+        target_v = self.v_th / 2.0
 
         for mem in layers_mem_list:
-            # mem shape: [Time, Batch, Neurons]
-            # Calculate the mean voltage FOR EACH NEURON across time and batch
-            u_bar_per_neuron = mem.mean(dim=(0, 1))
+            # Calculate U_bar: global mean across Time, Batch, and Neurons for layer l
+            u_bar = mem.mean()
 
-            # Penalize every neuron individually for straying from the target
-            im_loss += ((u_bar_per_neuron - target_v) ** 2).mean()
+            # # Accumulated squared deviation from the firing threshold
+            # im_loss += (u_bar - self.v_th) ** 2
+
+            # TARGET IS V_TH / 2.0 (i.e., 0.5) to account for Hard Reset physics
+            # target = self.v_th / 2.0 
+            im_loss += (u_bar - target_v) ** 2
+
+#######################################################################################################
+
+        # # We revert to the paper's true target. 
+        # # Fighting the leak to maintain 1.0 average forces ~50% firing!
+        # target_v = self.v_th
+
+        # for mem in layers_mem_list:
+        #     # mem shape: [Time, Batch, Neurons]
+        #     # Calculate the mean voltage FOR EACH NEURON across time and batch
+        #     u_bar_per_neuron = mem.mean(dim=(0, 1))
+
+        #     # Penalize every neuron individually for straying from the target
+        #     im_loss += ((u_bar_per_neuron - target_v) ** 2).mean()
 
         # Average across the total number of regularized layers (L)
         return im_loss / len(layers_mem_list)
