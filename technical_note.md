@@ -5,25 +5,27 @@ The guidelines request a summary of your method, results, and limitations
 # Technical Note: Information Maximization on Temporal Datasets
 
 ## 1. Method
-### 1.1 Architecture
-- Multi-Layer Perceptron (MLP) Spiking Neural Network (128 hidden neurons) trained on **Randman** dataset (5,000 samples, 70/15/15 split for training,validation and test, 50 timesteps).
-  - Input size:
-  - Hidden layer number: 1
-  - Hidden size: 128
-  - Output size: 10
-- Recurrent SNN (RSNN) trained on SHD dataset.
-  - Input size: 700
-  - Hidden layer number: 1
-  - Hidden size: 128
-  - Output size: 20
-  
-To evaluate readout paradigms, we implemented a dynamic output layer capable of both **Spiking Rate-Coding** (using LIF neurons) and **Non-Spiking Continuous Integration** (using Leaky Integrators with Max-Over-Time evaluation). 
+### 1.1 Training Dataset / Benchmark
+To evaluate the models across different levels of complexity, we utilized two distinct datasets:
+- **Randman[[2]](#2)**: A synthetic manifold dataset used to …..
+  - 70/15/15 split for training,validation and test, 50 timesteps
 
-### 1.2 Training Dataset / Benchmark
-- We use **Randman[[2]](#2)** dataset for the simple architecture MLP.
-- We use **Spiking Heidelberg Digits (SHD)[[3]](#3)** dataset for the RSNN.
+- **Spiking Heidelberg Digits (SHD)[[3]](#3):** A neuromorphic, spatio-temporal auditory dataset featuring spoken digits (0–9) in English and German (so 20 classes). The data is encoded as spike events across 700 frequency channels, generated via a physiological model of the human cochlea. The dataset comprises 10,420 samples (8,156 training and 2,264 test) from 12 distinct speakers, with two speakers reserved exclusively for the test set. For this project, we performed two preprocessing steps: first, we subdivided the training set into a 90/10 training/validation split; Second, we transformed the continuous event-based spike trains into a fixed-size grid by aggregating spikes into 10 ms intervals. This conversion yields an input tensor of 700×100 (frequency channels × time steps) for each sample
 
-### 1.3 Models??
+### 1.2 Architecture
+To match the temporal and spatial demands of the datasets, two different network topologies were employed. Both models share standard Leaky Integrate-and-Fire (LIF) dynamics (following Guo et al.) and scaled normal weight initialization, differing only in their connectivity:
+
+- Multi-Layer Perceptron (MLP) Spiking Network: Trained on the Randman classification task, this model uses a strictly feedforward, single hidden layer topology with LIF neurons:
+  - Input Layer: [insert input size] units (receiving the synthetic manifold features).
+  - Hidden layer: 128 fully connected feedforward LIF neurons (τ_hidden= [insert value]).
+  - Output layer: 10 units representing the distinct dataset classes (τ_out= [insert value]).
+- Recurrent Spiking Neural Netwok (RSNN): Trained on the Spiking Heidelberg Digits (SHD) dataset, this model uses one single hidden layer: 
+  - Input layer: 700 units (receiving cochlear channel spike trains).
+  - Hidden layer: 128 fully connected recurrent LIF neurons. (τ_hidden=0.85).
+  - Output layer: 20 units (representing the spoken digit classes) (τ_out=0.99).
+
+
+### 1.3 Models?? / Comparisons
 All models use LIF neuron as units.
 - SNN with non-spiking output (Leaky Integrator)
 
@@ -129,3 +131,6 @@ https://doi.org/10.1109/TNNLS.2020.3044364.
 <a id="4">[4]</a>
 IM-Loss: Information Maximization Loss for Spiking Neural Networks
 https://github.com/yfguo91/IM-Loss-Information-Maximization-Loss-for-Spiking-Neural-Networks
+
+<a id="5">[5]</a>
+Friedemann Zenke. (2019). SpyTorch (Version v0.3) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.3724018
