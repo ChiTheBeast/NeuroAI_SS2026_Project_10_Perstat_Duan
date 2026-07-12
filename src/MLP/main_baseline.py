@@ -10,6 +10,7 @@ from src.MLP.randman_dataset import get_randman_loaders # <--- Moved here!
 # Import your brand new plot features!
 from src.MLP.plot_results import (
     plot_test_accuracy_bar, 
+    plot_grouped_accuracy_bar,
     plot_convergence_curves, 
     plot_diagnostics_over_epochs, 
     generate_raster_and_traces
@@ -22,7 +23,7 @@ CONFIG = {
     "time_steps": 50,
     "n_samples": 5000,       # <--- ADDED!
     "tau_hidden": 0.85,      # <--- ADDED!
-    "tau_output": 0.75,      # <--- ADDED!
+    "tau_output": 0.95,      # <--- ADDED!
     "seeds": [9282, 3323, 965, 31, 3],
     # 'seeds': [965, 31, 3],
     # "lambda": [0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0],
@@ -189,6 +190,7 @@ def run_experiments():
     # ==========================================
     print(f"\n[INFO] Generating Publication Plots...")
     plot_test_accuracy_bar(results, save_dir)
+    plot_grouped_accuracy_bar(results, save_dir)
     plot_convergence_curves(results, save_dir)
     plot_diagnostics_over_epochs(results, save_dir)
     
