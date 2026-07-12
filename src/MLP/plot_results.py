@@ -27,6 +27,9 @@ def load_latest_results():
     with open(latest_file, 'r') as f:
         return json.load(f)
 
+# ---------------------------------------------------------
+# PLOT 1: test acc bars + std
+# ---------------------------------------------------------
 
 def plot_test_accuracy_bar(data, save_dir='results_chi/'):
     labels, means, stds, colors = [], [], [], []
@@ -40,7 +43,7 @@ def plot_test_accuracy_bar(data, save_dir='results_chi/'):
 
     # 1. Non-Spiking Baseline
     if "non_spiking_max" in data and data["non_spiking_max"]["test_accs"]:
-        labels.append("Non-Spiking Output\n(max)")
+        labels.append("Non-Spiking Output")
         means.append(np.mean(data["non_spiking_max"]["test_accs"]))
         stds.append(np.std(data["non_spiking_max"]["test_accs"]))
         colors.append('#7f8c8d') # Gray    
@@ -90,6 +93,78 @@ def plot_test_accuracy_bar(data, save_dir='results_chi/'):
     plt.savefig(os.path.join(save_dir, "plot_1_test_accuracy.png"), dpi=300)
     plt.close()
     print(f"[PLOT] Saved: plot_1_test_accuracy.png")
+
+# ---------------------------------------------------------
+# PLOT 5: test acc 3 bars + std
+# ---------------------------------------------------------
+
+def plot_grouped_accuracy_bar(data, save_dir='results_chi/'):
+    """Plot 5: Grouped bar chart comparing Train, Val, and Test accuracies."""
+    labels = []
+    train_means, train_stds = [], []
+    val_means, val_stds = [], []
+    test_means, test_stds = [], []
+    
+    # Define a helper to extract metrics safely
+    def extract_metrics(key, label_name):
+        labels.append(label_name)
+        
+        # Train accuracy: extract the final logged training epoch for each seed
+        t_accs = [h[-1] for h in data[key]["train_acc_history"]]
+        train_means.append(np.mean(t_accs))
+        train_stds.append(np.std(t_accs))
+        
+        # Val and Test accuracies
+        val_means.append(np.mean(data[key]["val_accs"]))
+        val_stds.append(np.std(data[key]["val_accs"]))
+        test_means.append(np.mean(data[key]["test_accs"]))
+        test_stds.append(np.std(data[key]["test_accs"]))
+
+    # 1. Non-Spiking Baseline
+    if "non_spiking_max" in data and data["non_spiking_max"]["test_accs"]:
+        extract_metrics("non_spiking_max", "Non-Spiking")
+        
+    # 2. Spiking Baseline
+    if "spiking_rate" in data and data["spiking_rate"]["test_accs"]:
+        extract_metrics("spiking_rate", "Spiking\nBaseline")
+        
+    # 3. Dynamic Lambda Sweep (Sorted numerically)
+    lam_keys = sorted([k for k in data.keys() if k.startswith("spiking_im_lam_")], 
+                      key=lambda x: float(x.split('_')[-1]))
+    
+    for key in lam_keys:
+        if data[key]["test_accs"]:
+            lam_val = key.split("_")[-1]
+            extract_metrics(key, f"IM-Loss\nλ={lam_val}")
+
+    # --- Plotting Mechanics ---
+    x = np.arange(len(labels))
+    width = 0.25  # Width of the individual bars
+    
+    fig, ax = plt.subplots(figsize=(14, 6))
+    
+    # Plot the 3 grouped bars side-by-side
+    ax.bar(x - width, train_means, width, yerr=train_stds, capsize=4, label='Train Acc', color='#003366', alpha=0.9, edgecolor='black')
+    ax.bar(x, val_means, width, yerr=val_stds, capsize=4, label='Val Acc', color='#4A90E2', alpha=0.9, edgecolor='black')
+    ax.bar(x + width, test_means, width, yerr=test_stds, capsize=4, label='Test Acc', color='#ADD8E6', alpha=0.9, edgecolor='black')
+    
+    ax.set_ylabel('Accuracy (%)', fontsize=12, fontweight='bold')
+    ax.set_title('Train vs. Validation vs. Test Accuracy (Mean ± Std Dev)', fontsize=14, fontweight='bold')
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=15, ha='center')
+    ax.legend(fontsize=11, loc='upper right')
+    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    
+    # Dynamically adjust y-limit to prevent legend/text overlapping with bars
+    max_val = max(max(train_means) + max(train_stds), 
+                  max(val_means) + max(val_stds), 
+                  max(test_means) + max(test_stds)) if train_means else 100
+    ax.set_ylim(0, max_val + 15)
+    
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, "plot_5_grouped_accuracies.png"), dpi=300)
+    plt.close()
+    print(f"[PLOT] Saved: plot_5_grouped_accuracies.png")
 
 # ---------------------------------------------------------
 # PLOT 2: Convergence Curves with Shaded Variance
@@ -229,7 +304,7 @@ def generate_raster_and_traces(model, val_loader, device, save_dir='results_chi/
     plt.close()
     print(f"[PLOT] Saved: plot_4_raster_traces.png")
 
-    # ---------------------------------------------------------
+# ---------------------------------------------------------
 # EXECUTION BLOCK (Runs when you call the script directly)
 # ---------------------------------------------------------
 if __name__ == "__main__":
@@ -240,6 +315,7 @@ if __name__ == "__main__":
         # 2. Generate the plots
         print("\n[INFO] Generating standalone plots...")
         plot_test_accuracy_bar(data)
+        plot_grouped_accuracy_bar(data) # <--- Added grouped bar plot here
         plot_convergence_curves(data)
         plot_diagnostics_over_epochs(data)
         
