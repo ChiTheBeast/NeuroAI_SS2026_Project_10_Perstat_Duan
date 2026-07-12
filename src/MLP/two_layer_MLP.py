@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import math
 from src.MLP.lif_neuron import LIFNeuron
 
 
@@ -8,8 +9,8 @@ class TwoLayerSNN(nn.Module):
         super(TwoLayerSNN, self).__init__()
         
         # 1. Synaptic Layers (Linear Transformations) (input layer: fc1)
-        self.fc1 = nn.Linear(input_size, hidden_size)
-        self.fc2 = nn.Linear(hidden_size, output_size)
+        self.fc1 = nn.Linear(input_size, hidden_size, bias=True)
+        self.fc2 = nn.Linear(hidden_size, output_size, bias=True)
         
         # 2. Spiking Layers (hidden layer lif1)
         self.lif1 = LIFNeuron(tau_decay=tau_hidden, v_th=v_th, surrogate_method=surrogate)
@@ -20,6 +21,33 @@ class TwoLayerSNN(nn.Module):
 
         # Save tau_decay for the non-spiking Leaky Integrator mode
         self.tau_output = tau_output
+
+        # Call our dynamically scaled weight initializer
+        self._initialize_weights()        
+
+    def _initialize_weights(self):
+
+        """
+        Initializes weights using the SpyTorch variance scaling method.
+        This ensures the initial membrane potentials have enough variance 
+        to cross the firing threshold (v_th) without causing network saturation.
+        """
+    
+        weight_scale = 1.0  # Multiplier to tune initial firing rate if needed
+
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
+                # Dynamically calculate std based on number of inputs (fan_in)
+                fan_in = m.in_features
+                std = weight_scale / math.sqrt(fan_in)
+                
+                # Apply normal distribution with our calculated std
+                nn.init.normal_(m.weight, mean=0.0, std=std)
+                
+                # Initialize bias (background current) to 0 so the network 
+                # relies purely on input spikes at the start of training
+                if m.bias is not None:
+                    nn.init.constant_(m.bias, 0.0)
 
     """
         parameter explaination:
