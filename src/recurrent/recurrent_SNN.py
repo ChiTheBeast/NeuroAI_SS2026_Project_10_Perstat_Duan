@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from src.lif_neuron_rsnn import LIFNeuron
+from src.recurrent.lif_neuron_rsnn import LIFNeuron
 
 
 class RecurrentSNN(nn.Module):

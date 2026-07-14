@@ -6,9 +6,9 @@ Implements symmetric evaluation for Spiking (Sum-over-time) and Non-Spiking (Max
 import torch
 import json
 import numpy as np
-from convergence_speed import ConvergenceSpeedTracker
-from accuracy_calc_eval import evaluate_model
-from src.loss_functions import LossFunctions
+from src.recurrent.convergence_speed import ConvergenceSpeedTracker
+from src.recurrent.accuracy_calc_eval import evaluate_model
+from src.recurrent.loss_functions import LossFunctions
 
 
 def train_model(
