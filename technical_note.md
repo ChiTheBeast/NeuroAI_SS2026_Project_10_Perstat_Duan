@@ -10,11 +10,11 @@ To evaluate the models across different levels of complexity, we utilized two di
 ### 1.2 Architecture
 To match the temporal and spatial demands of the datasets, two different network topologies were employed. Both models share standard Leaky Integrate-and-Fire (LIF) dynamics (following Guo et al.) and scaled normal weight initialization[[5]](#5), differing only in their connectivity:
 
-- Multi-Layer Perceptron (MLP) Spiking Network: Trained on the Randman classification task, this model uses a strictly feedforward, single hidden layer topology with LIF neurons:
+- **Multi-Layer Perceptron (MLP) Spiking Network**: Trained on the Randman classification task, this model uses a strictly feedforward, single hidden layer topology with LIF neurons:
   - Input Layer: 10 units (receiving the synthetic manifold features).
   - Hidden layer: 128 fully connected feedforward LIF neurons ($\tau_{hidden} = 0.85$).
   - Output layer: 10 units representing the distinct dataset classes ($\tau_{out}=0.95$).
-- Recurrent Spiking Neural Netwok (RSNN): Trained on the Spiking Heidelberg Digits (SHD) dataset, this model uses one single hidden layer: 
+- **Recurrent Spiking Neural Netwok (RSNN)**: Trained on the Spiking Heidelberg Digits (SHD) dataset, this model uses one single hidden layer: 
   - Input layer: 700 units (receiving cochlear channel spike trains).
   - Hidden layer: 128 fully connected recurrent LIF neurons. ($\tau_{hidden} = 0.85$).
   - Output layer: 20 units (representing the spoken digit classes) ($\tau_{out}=0.99$).
@@ -22,13 +22,18 @@ To match the temporal and spatial demands of the datasets, two different network
 
 ### 1.3 Experimental Conditions and Model Variants
 All models use LIF-neurons as units. In all models the hidden layers and overall architectures stayed the same. 
-- SNN with non-spiking output (Leaky Integrator)
+- **SNN with non-spiking output (Leaky Integrator)**:
   - Employs an output layer of continuous Leaky Integrators evaluated via a Max-over-time reduction (peak voltage). Optimized via standard Cross-Entropy (CE) loss 
 
-- SNN with spiking output
+- **SNN with spiking output**:
   - Utilizes LIF neurons with a Sum-over-time rate-coded readout that aggregates discrete binary spike counts. Optimized via surrogate-gradient Cross Entropy-loss 
-- SNN with spiking output and IM loss
+- **SNN with spiking output and IM loss**:
   - Identical architectural framework and sum-over-time readout as the Spiking Baseline, but regularized via an augmented objective function ($L_{Total} =L_{CE} +\lambda * L_{IM}$ ). Regularization intensity is evaluated using mild ($\lambda=0.1$) and strong ($\lambda=2.0$) penalty coefficients.
+- **Leaky Integrate-and-Fire (LIF) neuron implementation**:
+  
+The lif neuron was strictly modeled according to the Guo et al. paper[[1]](#1) with hard reset.
+  - The membrane potential $U$ integrates incoming current $I$ while exponentially leaking previous voltage. Because it uses a "Hard Reset", if the neuron fired a spike $S$ in the previous timestep, the term $(1 - S[t-1])$ forces the membrane potential to instantly drop to zero.
+    - $U[t] = \tau \cdot U[t-1] \cdot (1 - S[t-1]) + I[t]$
 
 
 <!-- The original authors' code[[4]](#4) utilized a global mean across all neurons, we implemented a mathematically rigorous **Per-Neuron** IM-Loss. This forces every individual neuron to approach the optimal sub-threshold voltage ($V_{th}$), preventing the network from artificially inflating global entropy by turning "dead" neurons into pure noise generators. However, the result of the original methode which provided by the paper[[1]](#1) is also shown in the result section as reference. -->
@@ -36,16 +41,8 @@ All models use LIF-neurons as units. In all models the hidden layers and overall
 ### 1.4 Evaluation Metrics
 - **Test Accuracy with Standard Diviation:**
   - $Accuracy = \frac{N_{correct}}{N{total}} \times 100$
-  - Standard diviation: $\sigma = \sqrt{\frac{1}{S} \sum_{i=1}^{S} (x_i - \mu)^2}$ with 
-     - $S$: Total number of random seed, 
-     - $x_i$: the final test accuracy achieved on seed $i$ 
-     - $\mu$: the mean (average) test accuracy across all $S$ seeds.
 - **Convergence Speed** 
   - How many epochs does a certain model need to reach the target validation accuracy.
-- **Shannon Entropy:**
-  - $H = - \sum p \log_2(p)$ with 
-    - $p =$  Firing Probability
-  - $H_{norm}=\frac{H}{\log_2(N)}$
 - **Spiking Rate:**
   - $Rate_{batch} = \frac{1}{T \cdot B \cdot N_h} \sum_{t=1}^{T} \sum_{b=1}^{B} \sum_{n=1}^{N_h} S_{t,b,n}$
     - $T$: the total number of timesteps
@@ -53,6 +50,9 @@ All models use LIF-neurons as units. In all models the hidden layers and overall
     - $N$:the number of neurons
     - $S_{t,b,n}$: the binary state ($0$ or $1$) of neuron $n$ at time $t$ for sample $b$.
   - $\text{Spiking Rate (\%)} = \left( \frac{1}{N_{batches}} \sum_{i=1}^{N} Rate_{i} \right) \times 100$
+- **Number of Dead Neurons**:
+  - detect and accumulate the number of neurons which fired at least once during every forward pass of a batch. Then substract it from the total number of neuron (128).
+
 
 
 
@@ -93,7 +93,7 @@ The work was inplemented by folloging enumerated sequence. The implementation of
      - Hidden Layer: Membrane decay ($τ_{decay} = 0.85$), threshold ($V_{th} = 1.0$ ). 
      - Output Layer: Passive integration decay ($τ_{out\_decay}= 0.99$). 
      - Training Parameters: Max 200 epochs; early stopping patience = 20 epochs monitored via validation accuracy. 
-     - Experimental Modes: We evaluated 4 distinct configurations as detailed in ----- (Non-Spiking Baseline, Spiking Baseline, Mild IM-Regularization, and Strong IM-Regularization).
+     - Experimental Modes: We evaluated 4 distinct configurations as detailed in 1.3 Experimental Conditions and Model Variants (non-spiking baseline, spiking baseline, mild IM-Regularization, and strong IM-regularization).
 3. Operational Pipeline Workflow
    - Batch Ingestion: Frame tensors transferred asynchronously to hardware via PyTorch DataLoaders using pin_memory=True. 
    - Temporal Forward Propagation: 3D input unrolled sequentially over 100 time steps; hidden states aggregate feedforward and recurrent currents per step to update membrane potentials and generate binary spikes via a Heaviside step function. 
@@ -114,33 +114,43 @@ The work was inplemented by folloging enumerated sequence. The implementation of
 
 
 ## 2. Main Results
-Our benchmarking yields insights regarding SNNs on **temporal** data:
 
-### 2.1 Outcome Metrics
-- MLP
-  - ![alt text](plot_2_convergence-1.png)
-  - ![alt text](plot_3_diagnostics.png)
-  - ![alt text](plot_5_grouped_accuracies.png)
-- RSNN
-  - ![alt text](plot_2_convergence.png)
-  - ![alt text](plot_diagnostics.png)
-  - ![alt text](plot_grouped_accuracies.png)
-### 2.2 Result of MLP on Randman
-Randman MLP 
-Accuracy: 
-Add the standard deviation values + the plot 
-Configuration	
+### 2.1 Result of MLP on Randman
 
-| Model / Configuration          | Train Accuracy (%) | Validation Accuracy (%) | Test Accuracy (%) |
+While configurations with IM loss reached higher mean test accuracies than the baselines, with the mild penalty ($λ=0.1$) achieving the highest mean at 85.6%. However, their standard deviations overlap significantly. Because formal statistical testing was not performed, no statements regarding mathematical significance can be made.
+All results are averaged over 5 random seeds.
+
+
+| Model / Configuration          | Train Accuracy (%) ± std| Validation Accuracy (%) ± std | Test Accuracy (%) ± std|
 |--------------------------------|--------------------|-------------------------|-------------------|
-| Non-Spiking Baseline           | 86.4 ± SD          | 83.2 ± 4.49               | 81.6 ± 4.88         |
-| Spiking Baseline               | 84.8 ± SD          | 81.2 ± 1.02               | 80.9 ± 2.34         |
-| IM-Loss (λ = 0.1)              | 88.8 ± SD          | 86.5 ± 1.84               | 85.6 ± 1.45         |
-| IM-Loss (λ = 2.0)              | 87.4 ± SD          | 84.2 ± 3.34               | 83.6 ± 2.58         |
+| Non-Spiking Baseline           | 86.4 ± 3.54        | 83.2 ± 4.49             | 81.6 ± 4.88       |
+| Spiking Baseline               | 84.8 ± 1.17        | 81.2 ± 1.02             | 80.9 ± 2.34       |
+| IM-Loss (λ = 0.1)              | 88.8 ± 1.64        | 86.5 ± 1.84             | 85.6 ± 1.45       |
+| IM-Loss (λ = 2.0)              | 87.4 ± 2.27        | 84.2 ± 3.34             | 83.6 ± 2.58       |
 
-While configurations with IM loss reached higher mean test accuracies than the baselines, with the mild penalty (λ=0.1) achieving the highest mean at 85.6%. However, their standard deviations overlap significantly. Because formal statistical testing was not performed, no statements regarding mathematical significance can be made.
 
-### 2.3 Result of RSNN on SHD
+
+  ![alt text](/results_MLP/plot_5_grouped_accuracies.png)
+  ![alt text](/results_MLP/plot_2_convergence.png)
+  ![alt text](/results_MLP/plot_3_diagnostics.png)
+
+
+### 2.2 Result of RSNN on SHD
+In contrast to the Randman results, configurations with IM-loss reached lower mean test accuracies than the baselines, with the stronger penalty (λ=2.0) resulting in the lowest mean at 60.4%. However, their standard deviations overlap significantly. Because formal statistical testing was not performed, no statements regarding mathematical significance can be made.
+All results are averaged over 5 random seeds.
+
+
+|Model / Configuration           |Train Accuracy (%) ± std |Validation Accuracy (%) ± std | Test Accuracy (%) ± std|
+|--------------------------------|--------------------|-------------------------|-------------------|
+|Non-Spiking                     |97.0 ± 0.92         |79.9 ± 3.12              |64.8 ± 2.29        |
+Spiking                          |86.4 ± 1.71         |83.3 ± 1.61              |66.9 ± 1.65        |
+Spiking + IM ($\lambda=0.1$)     |85.3 ± 2.88         |81.6 ± 2.28              |62.8 ± 2.08        |
+Spiking + IM ($\lambda=2.0$)     |79.3 ± 4.66         |76.6 ± 4.21              |60.4 ± 2.26        |
+
+ ![alt text](/results_recurrent/plot_grouped_accuracies.png)
+ ![alt text](/results_recurrent/plot_2_convergence.png)
+ ![alt text](/results_recurrent/plot_diagnostics.png)
+
 
 ## 3. Limitations
 ### 3.1 Statistical and Parameter Constraints: 

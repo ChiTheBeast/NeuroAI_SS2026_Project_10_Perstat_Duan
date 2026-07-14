@@ -1,0 +1,5 @@
+Configuration,Mean Test Acc (%),Std Test Acc (%),Mean Val Acc (%),Std Val Acc (%),Best Plot Seed
+1L_Non-Spiking,64.84,2.29,79.93,3.13,5892
+1L_Spiking,66.93,1.65,83.26,1.62,3129
+1L_Spiking + IM (L=0.1),62.77,2.08,81.62,2.28,9060
+1L_Spiking + IM (L=2.0),60.35,2.26,76.57,4.22,9060

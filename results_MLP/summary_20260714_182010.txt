@@ -1,0 +1,32 @@
+
+
+==================================================
+ FINAL BENCHMARK SUMMARY (Averaged over 5 Seeds)
+==================================================
+
+[NON_SPIKING_MAX]
+  Final Val Accuracy   : 85.57% ± 3.42%
+  Final Test Accuracy  : 83.72% ± 2.81%
+  Avg Training Time    : 113.89 seconds
+  Avg Hidden Spike Rate: 13.72%
+
+[SPIKING_RATE]
+  Final Val Accuracy   : 81.93% ± 1.02%
+  Final Test Accuracy  : 80.85% ± 2.34%
+  Avg Training Time    : 145.24 seconds
+  Avg Hidden Spike Rate: 13.99%
+  Avg Output Spike Rate: 4.96%
+
+[SPIKING_IM_LAM_0.1]
+  Final Val Accuracy   : 86.53% ± 1.84%
+  Final Test Accuracy  : 85.60% ± 1.45%
+  Avg Training Time    : 162.03 seconds
+  Avg Hidden Spike Rate: 15.37%
+  Avg Output Spike Rate: 4.35%
+
+[SPIKING_IM_LAM_2.0]
+  Final Val Accuracy   : 84.55% ± 3.34%
+  Final Test Accuracy  : 83.21% ± 2.85%
+  Avg Training Time    : 194.61 seconds
+  Avg Hidden Spike Rate: 22.18%
+  Avg Output Spike Rate: 5.36%
