@@ -29,8 +29,8 @@ __pycache__
 # Keeps massive datasets and model checkpoints off GitLab
 data/
 datasets/
-results/
-results_chi/
+results_recurrent/
+results_MLP/
 *.pt
 *.pth
 *.onnx

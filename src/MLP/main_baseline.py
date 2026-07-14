@@ -171,17 +171,17 @@ def run_experiments():
     print(summary_text)
 
     # --- SAVE TO FILES ---
-    save_dir = "results_chi"
-    os.makedirs("results_chi", exist_ok=True)
+    save_dir = "results_MLP"
+    os.makedirs("results_MLP", exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     
     # Save the raw data for plotting
-    json_path = f"results_chi/experiment_data_{timestamp}.json"
+    json_path = f"results_MLP/experiment_data_{timestamp}.json"
     with open(json_path, "w") as f:
         json.dump(results, f, indent=4)
         
     # Save the readable terminal summary
-    txt_path = f"results_chi/summary_{timestamp}.txt"
+    txt_path = f"results_MLP/summary_{timestamp}.txt"
     with open(txt_path, "w") as f:
         f.write(summary_text)
 
@@ -198,7 +198,7 @@ def run_experiments():
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         generate_raster_and_traces(trained_raster_model, raster_val_loader, device, save_dir)
 
-    print(f"\n[INFO] Results successfully saved to /results_chi folder!")
+    print(f"\n[INFO] Results successfully saved to /results_MLP folder!")
 
 if __name__ == "__main__":
     run_experiments()
