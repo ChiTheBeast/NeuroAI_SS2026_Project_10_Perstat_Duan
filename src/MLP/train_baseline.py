@@ -23,7 +23,7 @@ def train_baseline(
 ):
     """
     experiment_mode options: 
-      - "non_spiking_mean" (Model A)
+      - "non_spiking_last" (Model A)
       - "spiking_rate" (Model B)
       - " spiking_with_IM_loss (Model C)
     """
@@ -58,8 +58,10 @@ def train_baseline(
     # is_spiking = False if experiment_mode == "non_spiking_mean" else True
     # eval_type = "linear_mean" if experiment_mode == "non_spiking_mean" else "spiking"
     # <--- SUPERVISOR FIX: Setup evaluation type
-    is_spiking = False if experiment_mode == "non_spiking_max" else True
-    eval_type = "linear_max" if experiment_mode == "non_spiking_max" else "spiking"
+    # is_spiking = False if experiment_mode == "non_spiking_max" else True
+    # eval_type = "linear_max" if experiment_mode == "non_spiking_max" else "spiking"
+    is_spiking = False if experiment_mode == "non_spiking_last" else True
+    eval_type = "linear_last" if experiment_mode == "non_spiking_last" else "spiking"
 
     # --- PATIENCE TRACKING VARIABLES ---
     best_val_acc = -1.0
@@ -155,9 +157,14 @@ def train_baseline(
             #     # loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
             #     _, predicted = logits.max(1)
 
-            if experiment_mode == "non_spiking_max":
-                # <--- SUPERVISOR FIX: Max over time!
-                logits, _ = out_mem.max(dim=0) 
+            # if experiment_mode == "non_spiking_max":
+            #     # <--- SUPERVISOR FIX: Max over time!
+            #     logits, _ = out_mem.max(dim=0) 
+            #     loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
+            #     _, predicted = logits.max(1)
+            if experiment_mode == "non_spiking_last":
+                # <--- FIX: Grab the final timestep to force BPTT!
+                logits = out_mem[-1] 
                 loss = loss_engine.non_spiking_standard_loss(logits, y_batch)
                 _, predicted = logits.max(1)
             elif experiment_mode == "spiking_rate":
