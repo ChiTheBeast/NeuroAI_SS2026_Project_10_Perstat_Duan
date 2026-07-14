@@ -21,7 +21,7 @@ To match the temporal and spatial demands of the datasets, two different network
 
 
 ### 1.3 Experimental Conditions and Model Variants
-All models use LIF-neurons as uIn all models the hidden layers and overall architectures stayed the same. nits.
+All models use LIF-neurons as units. In all models the hidden layers and overall architectures stayed the same. 
 - SNN with non-spiking output (Leaky Integrator)
   - Employs an output layer of continuous Leaky Integrators evaluated via a Max-over-time reduction (peak voltage). Optimized via standard Cross-Entropy (CE) loss 
 
@@ -70,14 +70,14 @@ The work was inplemented by folloging enumerated sequence. The implementation of
    - Embedding Dimension: 10
    - Smoothness $\alpha$: 2.0
    - Data Split: 70% Training, 15% Validation, and 15% Testing.
-   - Batch Size: 64.
+   - Batch Size: 64
    - Time steps: 50
 2. Training
    - Adam optimizer with standard learning rate of $1\times10^{-3}$
    - Patience Mechanism: max 200 epochs 
 3. Diagnostics & Multi-Seed Benchmarking
-   - 5 randomely generated seeds.
-4. Apply evaluation metrics and generate output plots.
+   - 5 randomely generated seeds: $[9282, 3323, 965, 31, 3]$
+4. Apply evaluation metrics and generate output plots
 
 #### 1.5.2 RSNN SHD Pipeline
 
@@ -114,10 +114,17 @@ The work was inplemented by folloging enumerated sequence. The implementation of
 
 
 ## 2. Main Results
-Our benchmarking yielde insights regarding SNNs on **temporal** data:
+Our benchmarking yields insights regarding SNNs on **temporal** data:
 
 ### 2.1 Outcome Metrics
-   - 
+- MLP
+  - ![alt text](plot_2_convergence-1.png)
+  - ![alt text](plot_3_diagnostics.png)
+  - ![alt text](plot_5_grouped_accuracies.png)
+- RSNN
+  - ![alt text](plot_2_convergence.png)
+  - ![alt text](plot_diagnostics.png)
+  - ![alt text](plot_grouped_accuracies.png)
 ### 2.2 Result of MLP on Randman
 Randman MLP 
 Accuracy: 
@@ -126,10 +133,10 @@ Configuration
 
 | Model / Configuration          | Train Accuracy (%) | Validation Accuracy (%) | Test Accuracy (%) |
 |--------------------------------|--------------------|-------------------------|-------------------|
-| Non-Spiking Baseline           | 86.4 ± SD          | 83.2 ± SD               | 81.6 ± SD         |
-| Spiking Baseline               | 84.8 ± SD          | 81.2 ± SD               | 80.9 ± SD         |
-| IM-Loss (λ = 0.1)              | 88.8 ± SD          | 86.5 ± SD               | 85.6 ± SD         |
-| IM-Loss (λ = 2.0)              | 87.4 ± SD          | 84.2 ± SD               | 83.6 ± SD         |
+| Non-Spiking Baseline           | 86.4 ± SD          | 83.2 ± 4.49               | 81.6 ± 4.88         |
+| Spiking Baseline               | 84.8 ± SD          | 81.2 ± 1.02               | 80.9 ± 2.34         |
+| IM-Loss (λ = 0.1)              | 88.8 ± SD          | 86.5 ± 1.84               | 85.6 ± 1.45         |
+| IM-Loss (λ = 2.0)              | 87.4 ± SD          | 84.2 ± 3.34               | 83.6 ± 2.58         |
 
 While configurations with IM loss reached higher mean test accuracies than the baselines, with the mild penalty (λ=0.1) achieving the highest mean at 85.6%. However, their standard deviations overlap significantly. Because formal statistical testing was not performed, no statements regarding mathematical significance can be made.
 

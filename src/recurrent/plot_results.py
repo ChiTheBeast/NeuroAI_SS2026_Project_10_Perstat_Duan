@@ -441,7 +441,7 @@ def plot_diagnostics_over_epochs(data, save_dir='results_recurrent/'):
 
     # Styling ax1 (Firing Rate)
     ax1.set_ylabel('Avg Firing Rate (%)', fontweight='bold', fontsize=20)
-    ax1.set_title('SHD SRNN Network Diagnostics (Mean ± Std Dev)', fontsize=22, fontweight='bold', loc='left')
+    ax1.set_title('SHD RSNN Network Diagnostics (Mean ± Std Dev)', fontsize=22, fontweight='bold', loc='left')
     ax1.grid(True, linestyle='--', alpha=0.4)
     ax1.legend(loc='lower right', fontsize=14)
     

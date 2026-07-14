@@ -42,10 +42,9 @@ pip install -r requirements.txt
 ```
 
 ## 4. Author Contribution:
-- **Zhaocong Duan** wrote the data generation pipelines for the Randman dataset, implemented the mathematically rigorous Per-Neuron Information Maximization loss, built the automated plotting/evaluation suite, and optimized the feedforward Spiking MLP baseline architectures.  
-- **Yona Perstat** implemented the multi-layer Recurrent SNN architecture, integrated the Spiking Heidelberg Digits (SHD) dataset, structured the evaluation matrices for sequence processing, and explored Continuous Linear vs. Leaky Integrator readouts.  
+- **Zhaocong Duan** wrote the data generation pipelines for the Randman dataset, the Readme, part of the technical note, implemented the lambda sweep, built the automated plotting/evaluation suite, implemented the feedforward Spiking MLP baseline architectures and generated the results plots.
+- **Yona Perstat** implemented the Recurrent SNN architecture, integrated the Spiking Heidelberg Digits (SHD) dataset, structured the evaluation matrices for sequence processing, and explored Continuous Linear vs. Leaky Integrator readouts, wrote the code for the LIF neuron and the loss functions 
 - All authors contributed to the code debbuging, modification, refactoring and refining.
-- All authors contributed to the project planning, debugging, and the final presentation design.  
-
+- All authors contributed to the project planning, debugging, and the final presentation design.
 ## 5. Documantation of LLM Usage
 We mainly used Google Gemini (3.1 Pro/Extended thinking) to assist in codebase debugging, refactoring repetitive boilerplate code, generating the matplotlib visualization scripts, and verifying the mathematical derivatives. It was also used to analyze the theoretical implications of applying static-image IM-Loss to temporal coincidence detection networks. We manually reviewed, tested, and validated all generated code.

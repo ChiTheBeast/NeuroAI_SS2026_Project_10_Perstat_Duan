@@ -23,7 +23,7 @@ def train_baseline(
 ):
     """
     experiment_mode options: 
-      - "non_spiking_mean" (Model A)
+      - "non_spiking_max" (Model A)
       - "spiking_rate" (Model B)
       - " spiking_with_IM_loss (Model C)
     """
