@@ -13,18 +13,11 @@ class RandmanDataset(Dataset):
         self.n_classes = n_classes
         
         print(f"Generating Randman dataset ({n_samples} samples, {n_classes} classes)...")
-        # # Initialize Randman manifold
-        # rm = Randman(n_classes=n_classes, dim=dim, alpha=2.0)
         
-        # # Randman usually returns (X, y) where X contains spike times
-        # # Depending on the specific randman version, this generates the raw data
-        # X_raw, y_raw = rm.make_classification_dataset(n_samples)
-        
-
-        # 2. Randman's function expects samples *per class*, so we divide your total target
+        # Randman's function expects samples *per class*, so we divide your total target
         samples_per_class = n_samples // n_classes
         
-        # 3. Use the standalone function to generate the raw data
+        # Use the standalone function to generate the raw data
         X_raw, y_raw = make_classification_dataset(
             nb_classes=n_classes,
             nb_samples_per_class=samples_per_class,
@@ -67,27 +60,6 @@ class RandmanDataset(Dataset):
 
     def __getitem__(self, idx):
         return self.X[idx], self.y[idx]
-
-# def get_randman_loaders(batch_size=32, time_steps=50): # timestep 100 or 50? seems the acc of 100 is better than 50.
-#     dataset = RandmanDataset(time_steps=time_steps)
-
-#     # --- 80/10/10 SPLIT LOGIC ---
-#     total_size = len(dataset)
-#     train_size = int(0.8 * total_size)
-#     val_size = int(0.1 * total_size)
-#     test_size = total_size - train_size - val_size 
-    
-#     train_dataset, val_dataset, test_dataset = torch.utils.data.random_split(
-#         dataset, [train_size, val_size, test_size]
-#     )
-    
-#     # Note: We now return 3 loaders!
-#     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True)
-#     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
-#     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
-    
-#     return train_loader, val_loader, test_loader, dataset.features
-# Change the get_randman_loaders signature and logic at the bottom of the file
 
 def get_randman_loaders(n_samples=5000, batch_size=32, time_steps=50): 
     # Pass n_samples into the dataset!

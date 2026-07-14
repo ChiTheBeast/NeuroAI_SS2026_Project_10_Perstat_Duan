@@ -20,43 +20,6 @@ def set_seed(seed: int):
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
-# def evaluate_model(model, test_loader, device, output_type='spiking', time_dim=0):
-#     model.eval()
-#     correct = 0
-#     total = 0
-
-#     with torch.no_grad():
-#         for inputs, labels in test_loader:
-#             inputs, labels = inputs.to(device), labels.to(device)
-            
-#             # FIX 1: Transpose the inputs to match [Time_steps, Batch_size, Features]
-#             inputs = inputs.transpose(0, 1)
-
-#             raw_outputs = model(inputs)
-
-#             # FIX 2: Grab spikes [0] for spiking eval, or mem [1] for non-spiking eval
-#             if isinstance(raw_outputs, tuple):
-#                 if output_type == 'spiking':
-#                     outputs = raw_outputs[0] # Evaluate using spikes
-#                 else:
-#                     outputs = raw_outputs[1] # Evaluate using membrane potential
-#             else:
-#                 outputs = raw_outputs
-
-#             if outputs.dim() == 3:
-#                 if output_type == 'spiking':
-#                     outputs = outputs.sum(dim=time_dim)
-#                 elif output_type == 'linear_mean':
-#                     outputs = outputs.mean(dim=time_dim)
-#                 elif output_type == 'linear_max':
-#                     outputs, _ = outputs.max(dim=time_dim)
-
-#             _, predicted = outputs.max(1)
-#             total += labels.size(0)
-#             correct += predicted.eq(labels).sum().item()
-
-#     return 100. * correct / total
-
 def evaluate_model(model, loader, device, output_type='spiking', time_dim=0):
     model.eval()
     correct = 0
@@ -75,10 +38,12 @@ def evaluate_model(model, loader, device, output_type='spiking', time_dim=0):
                 outputs = spikes2.sum(dim=time_dim)
             elif output_type == 'linear_mean':
                 outputs = mem2.mean(dim=time_dim)
-            # elif output_type == 'linear_sum':  # <--- CHANGED
-            #     outputs = mem2.sum(dim=time_dim) # <--- CHANGED
-            elif output_type == 'linear_max':
-                outputs, _ = mem2.max(dim=time_dim)
+            # elif output_type == 'linear_sum':
+            #     outputs = mem2.sum(dim=time_dim)
+            # elif output_type == 'linear_max':
+                # outputs, _ = mem2.max(dim=time_dim)
+            elif output_type == 'linear_last':
+                outputs = mem2[-1]
             else:
                 # Safety net to catch typos in the output_type string
                 raise ValueError(f"Unknown output_type provided: {output_type}")
@@ -121,3 +86,5 @@ class ConvergenceSpeedTracker:
             "Total Training Duration": f"{sum(self.time_history):.2f} seconds"
         }
         return report
+    
+    

@@ -37,14 +37,6 @@ def run_experiments():
     epochs = CONFIG["epochs"]
     lams = CONFIG["lambda"]
 
-    # # Dictionary to aggregate results across all seeds
-    # results = {
-    #     "non_spiking_mean": {"test_accs": [], "times": [], "hidden_sr": [], "acc_history": [], "loss_history": []},
-    #     # "non_spiking_final": {"test_accs": [], "times": [], "hidden_sr": []},
-    #     "spiking_rate":     {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []},
-    #     # "spiking_im":       {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": []}
-    # }
-
     template_dict = lambda: {
         "val_accs": [], "test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], 
         "train_acc_history": [], "val_acc_history": [], "loss_history": [], 
@@ -53,13 +45,10 @@ def run_experiments():
 
     results = {
         # "non_spiking_mean": template_dict(),
-        "non_spiking_max": template_dict(),
+        # "non_spiking_max": template_dict(),
+        "non_spiking_last": template_dict(),
         "spiking_rate": template_dict(),
     }
-
-    # Add a tracker for every lambda value in our sweep
-    # for lam in lams:
-    #     results[f"spiking_im_lam_{lam}"] = {"test_accs": [], "times": [], "hidden_sr": [], "output_sr": [], "acc_history": [], "loss_history": []}
     for lam in lams:
         results[f"spiking_im_lam_{lam}"] = template_dict()
 
@@ -82,7 +71,8 @@ def run_experiments():
 
         # Build the exact sequence of experiments to run for this seed
         # experiments = [("non_spiking_mean", None), ("spiking_rate", None)]
-        experiments = [("non_spiking_max", None), ("spiking_rate", None)]
+        # experiments = [("non_spiking_max", None), ("spiking_rate", None)]
+        experiments = [("non_spiking_last", None), ("spiking_rate", None)]
         for lam in CONFIG["lambda"]:
             experiments.append(("spiking_im", lam))
 
@@ -115,11 +105,6 @@ def run_experiments():
                 tau_hidden=CONFIG["tau_hidden"], # <--- PASS TAU
                 tau_output=CONFIG["tau_output"]  # <--- PASS TAU
             )
-
-            # Save the final unbiased metrics for this seed
-            # results[mode]["test_accs"].append(metrics["final_test_accuracy"])
-            # results[mode]["times"].append(metrics["training_time"])
-            # results[mode]["hidden_sr"].append(np.mean(metrics["hidden_spike_rate"])) # Average the spike rate across the whole training run
 
             results[dict_key]["val_accs"].append(metrics["final_val_accuracy"]) # <--- Added this line
             results[dict_key]["test_accs"].append(metrics["final_test_accuracy"])
