@@ -32,13 +32,36 @@ All models use LIF-neurons as uIn all models the hidden layers and overall archi
 
 
 <!-- The original authors' code[[4]](#4) utilized a global mean across all neurons, we implemented a mathematically rigorous **Per-Neuron** IM-Loss. This forces every individual neuron to approach the optimal sub-threshold voltage ($V_{th}$), preventing the network from artificially inflating global entropy by turning "dead" neurons into pure noise generators. However, the result of the original methode which provided by the paper[[1]](#1) is also shown in the result section as reference. -->
-  
-### 1.4 Pipeline
-This section discribes how our benchmarking pipeline works. We devide the pipeline according to the two datasets we are using (Randman and SHD),  because due to the different feature of datasets, the pipelines are slitly different.
 
-The work was inplemented by folloging enumerated sequence. The implementation of the main.py script also follow the following pipeline.
+### 1.4 Evaluation Metrics
+- **Test Accuracy with Standard Diviation:**
+  - $Accuracy = \frac{N_{correct}}{N{total}} \times 100$
+  - Standard diviation: $\sigma = \sqrt{\frac{1}{S} \sum_{i=1}^{S} (x_i - \mu)^2}$ with 
+     - $S$: Total number of random seed, 
+     - $x_i$: the final test accuracy achieved on seed $i$ 
+     - $\mu$: the mean (average) test accuracy across all $S$ seeds.
+- **Convergence Speed** 
+  - How many epochs does a certain model need to reach the target validation accuracy.
+- **Shannon Entropy:**
+  - $H = - \sum p \log_2(p)$ with 
+    - $p =$  Firing Probability
+  - $H_{norm}=\frac{H}{\log_2(N)}$
+- **Spiking Rate:**
+  - $Rate_{batch} = \frac{1}{T \cdot B \cdot N_h} \sum_{t=1}^{T} \sum_{b=1}^{B} \sum_{n=1}^{N_h} S_{t,b,n}$
+    - $T$: the total number of timesteps
+    - $B$: the batch size
+    - $N$:the number of neurons
+    - $S_{t,b,n}$: the binary state ($0$ or $1$) of neuron $n$ at time $t$ for sample $b$.
+  - $\text{Spiking Rate (\%)} = \left( \frac{1}{N_{batches}} \sum_{i=1}^{N} Rate_{i} \right) \times 100$
 
-#### 1.4.1 MLP Randman Pipline
+
+
+### 1.5 Pipeline
+This section describes the benchmarking pipeline. We distinguish between the two datasets used in this work (Randman and SHD), as their different characteristics necessitate different processing pipelines.
+
+The work was inplemented by folloging enumerated sequence. The implementation of the main.py script also follow the following pipeline:
+
+#### 1.5.1 MLP Randman Pipline
 
 1. Data Generation (Randman Manifold):
    - Sample Size: 5000
@@ -49,32 +72,20 @@ The work was inplemented by folloging enumerated sequence. The implementation of
    - Data Split: 70% Training, 15% Validation, and 15% Testing.
    - Batch Size: 64.
    - Time steps: 50
-2. Network: MLP
-3. Experimental Modes
-   1. Non Spiking
-   2. Spiking
-   3. Spiking + IM loss
-4. Training
-   - Adam optimizer with standard learning rate of $1*10^{-3}$
+2. Training
+   - Adam optimizer with standard learning rate of $1\times10^{-3}$
    - Patience Mechanism: max 200 epochs 
-5. Diagnostics & Multi-Seed Benchmarking
+3. Diagnostics & Multi-Seed Benchmarking
    - 5 randomely generated seeds.
-6. Plot Output
-   - Test accuracy with standard diviation
-     - HOW WAS IT CALCULATED??
-   - Convergence speed curves 
-     - HOW WAS IT CALCULATED??
-   - Spiking rate curves
-   - Shannon entropy curve
-   - Hidden layer spiking rate curves
+4. Apply evaluation metrics and generate output plots.
 
-#### 1.4.2 RSNN SHD Pipeline
+#### 1.5.2 RSNN SHD Pipeline
 
  1. Data Preprocessing:   
       - The original event-based SHD spike trains were discretized into 10 ms temporal bins, resulting in a fixed input tensor of shape [100, batch_size, 700] (representing [time_steps, batch_size, frequency_channels]).
 
       - We performed a 90/10 training/validation split on the official training set using a fixed random seed (manual_seed(96)) to ensure a deterministic distribution. The original test set remained reserved as a held-out benchmark
-1. Training
+2. Training
    - Optimizer: Adamax ("Learning Rate" $= 2×10^{-4},\space β_1=0.9,\space β_2=0.999$). 
    - Learning Rate Schedule: ReduceLROnPlateau scheduler; factor = 0.5, patience = 8 epochs. 
    - 	SNN Dynamics Parameters:
@@ -83,7 +94,7 @@ The work was inplemented by folloging enumerated sequence. The implementation of
      - Output Layer: Passive integration decay ($τ_{out\_decay}= 0.99$). 
      - Training Parameters: Max 200 epochs; early stopping patience = 20 epochs monitored via validation accuracy. 
      - Experimental Modes: We evaluated 4 distinct configurations as detailed in ----- (Non-Spiking Baseline, Spiking Baseline, Mild IM-Regularization, and Strong IM-Regularization).
-2. Operational Pipeline Workflow
+3. Operational Pipeline Workflow
    - Batch Ingestion: Frame tensors transferred asynchronously to hardware via PyTorch DataLoaders using pin_memory=True. 
    - Temporal Forward Propagation: 3D input unrolled sequentially over 100 time steps; hidden states aggregate feedforward and recurrent currents per step to update membrane potentials and generate binary spikes via a Heaviside step function. 
    - Readout Logit Reduction: 3D tensor history [Time, Batch, Classes] collapsed into 2D representations: 
@@ -91,7 +102,7 @@ The work was inplemented by folloging enumerated sequence. The implementation of
    - Non-Spiking Mode: Max-over-time passive peak voltage extraction. 
    - Error Backpropagation: Evaluation via standard Cross-Entropy ($L_{CE}$). Regularized configurations append an Information Maximization penalty ($L_{IM}$) yielding $L_{Total} =L_{CE}+λL_{IM}$. Parameters optimized through Backpropagation Through Time (BPTT) using continuous surrogate derivatives. 
    - Patience Mechanism: max 200 epochs 
-3. Diagnostics & Benchmarking Protocol
+4. Diagnostics & Benchmarking Protocol
    - 	Statistical Robustness: Model execution across 5 independent random seeds ($[3129, 1337, 67, 5892, 9060]$); metrics reported as "Mean $±$ Standard Deviation". 
    - Accuracy Metrics:
      - Calculation: Derived by applying an argmax operation over the reduced 2D output logits to identify the predicted class, computing a direct boolean comparison against true target labels, and dividing total correct matches by total sample count. 
@@ -99,16 +110,7 @@ The work was inplemented by folloging enumerated sequence. The implementation of
      - Convergence Speed: Total epoch count required to achieve or cross a target validation accuracy baseline of $70.0\%$.
      - Spiking Diagnostics: Global hidden layer average firing probability per time bin, calculated via mathematical tensor reduction (total actual spikes divided by total tensor elements). 
      - Logged Performance Trajectories: Epoch-by-epoch historical tracking curves recording training/validation accuracy, Information Maximization regularization loss ($L_{IM}$), and hidden layer spiking probability density.
-4. Plot Output
-   - Test accuracy with standard diviation
-     - $Accuracy = \frac{N_{correct}}{N{total}} \times 100$
-   - Convergence speed curves 
-     - How many epochs does a certain model need to reach the target validation accuracy.
-   - Spiking rate curves
-   - Shannon entropy:
-     - $H = - \sum p \log_2(p)$ with $p =$  Firing Probability
-     - $H_{norm}=\frac{H}{\log_2(N)}$
-   - Hidden layer spiking rate curves
+5. Apply evaluation metrics and generate output plots.
 
 
 ## 2. Main Results
@@ -130,9 +132,6 @@ Configuration
 | IM-Loss (λ = 2.0)              | 87.4 ± SD          | 84.2 ± SD               | 83.6 ± SD         |
 
 While configurations with IM loss reached higher mean test accuracies than the baselines, with the mild penalty (λ=0.1) achieving the highest mean at 85.6%. However, their standard deviations overlap significantly. Because formal statistical testing was not performed, no statements regarding mathematical significance can be made.
-1. **Equivalence of Spiking vs. Non-Spiking Readouts:** We observed no significant accuracy difference between the baseline Spiking model and the Non-Spiking Max-Over-Time model. This indicates that as long as the hidden layer successfully extracts temporal coincidence features via spiking dynamics, the format of the output readout layer is not a severe bottleneck for performance.
-2. **The Temporal Flaw of Information Maximization:** The original IM-Loss paper, tested on static images (CIFAR-10) over 4 timesteps, claims heavy penalties (e.g., $\lambda=2.0$) optimize information flow by forcing high firing rates. However, on the Randman temporal sequence, we found that performance severely degrades at $\lambda=2.0$. We only observed stable/positive effects at very low values ($\lambda=0.01$ to $0.1$). 
-   * **Conclusion:** In static datasets, neurons merely need to pass pixel intensity forward. However, in temporal datasets, sparsity is a feature, not a bug; neurons act as precise coincidence detectors. Enforcing a heavy IM-Loss destroys this precision, turning precise temporal detectors into noisy metronomes, thereby destroying the network's ability to classify sequences.
 
 ### 2.3 Result of RSNN on SHD
 

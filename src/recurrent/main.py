@@ -152,7 +152,7 @@ def main():
                     factor=TRAIN_CONFIG["sched_factor"]
                 )
 
-                model_save_path = f"results/best_model_L{num_layers}_{exp_name.replace(' ', '')}_seed{seed}.pth"
+                model_save_path = f"results_recurrent/best_model_L{num_layers}_{exp_name.replace(' ', '')}_seed{seed}.pth"
 
                 history, report, best_val_acc = train_model(
                     model=model,
@@ -186,10 +186,10 @@ def main():
             # Plotting & Logging for individual best seed run
             base_filename = f"L{num_layers}_{exp_name.replace(' ', '')}_BestSeed{best_seed_id}"
             plot_accuracy_curve(best_seed_history['train_acc'], best_seed_history['val_acc'], best_seed_test_acc,
-                                f"results/curve_acc_{base_filename}.png")
+                                f"results_recurrent/curve_acc_{base_filename}.png")
 
             if exp["use_im_loss"]:
-                plot_im_penalty_curve(best_seed_history['reg_loss'], f"results/curve_im_penalty_{base_filename}.png")
+                plot_im_penalty_curve(best_seed_history['reg_loss'], f"results_recurrent/curve_im_penalty_{base_filename}.png")
 
             mean_peak_val, std_peak_val = np.mean(all_peak_val_accs), np.std(all_peak_val_accs)
             peak_data_for_plot[exp_name], peak_std_for_plot[exp_name] = mean_peak_val, std_peak_val
@@ -214,21 +214,21 @@ def main():
 
         # # Generate layer-level comparison plots immediately after completing all experiments for this depth
         # plot_experiment_comparison_curves(curve_data_for_plot, curve_std_for_plot,
-        #                                   save_path=f"results/comparison_curve_{num_layers}_layers_ALL.png")
+        #                                   save_path=f"results_recurrent/comparison_curve_{num_layers}_layers_ALL.png")
 
         lambda_curves = {k: v for k, v in curve_data_for_plot.items() if "IM" in k}
         lambda_stds = {k: v for k, v in curve_std_for_plot.items() if "IM" in k}
         plot_experiment_comparison_curves(lambda_curves, lambda_stds, metric_name='IM Loss Validation Acc',
-                                          save_path=f"results/comparison_curve_{num_layers}_layers_LAMBDAS_ONLY.png")
+                                          save_path=f"results_recurrent/comparison_curve_{num_layers}_layers_LAMBDAS_ONLY.png")
 
         plot_peak_accuracy_bar(peak_data_for_plot, peak_std_for_plot,
-                               save_path=f"results/peak_bar_{num_layers}_layers.png")
+                               save_path=f"results_recurrent/peak_bar_{num_layers}_layers.png")
 
         # Plot Test Accuracy Bar Chart for this layer depth
         plot_test_accuracy_bar(
             test_data_for_plot,
             test_std_for_plot,
-            save_path=f"results/test_bar_{num_layers}_layers.png"
+            save_path=f"results_recurrent/test_bar_{num_layers}_layers.png"
         )
 
         # Plot Convergence Speed Trajectory with Grey Uncertainty for this layer depth
@@ -236,17 +236,17 @@ def main():
             curve_data_for_plot,
             curve_std_for_plot,
             target_accuracy=TRAIN_CONFIG["target_accuracy"],
-            save_path=f"results/convergence_speed_{num_layers}_layers.png"
+            save_path=f"results_recurrent/convergence_speed_{num_layers}_layers.png"
         )
 
     plot_experiment_comparison_curves(cross_layer_im_means, cross_layer_im_stds,
                                       metric_name='IM (L=2.0) Accuracy by Depth',
-                                      save_path='results/comparison_curve_cross_layer_IM.png')
+                                      save_path='results_recurrent/comparison_curve_cross_layer_IM.png')
 
-    with open("results/final_master_experiment_results.json", "w") as f:
+    with open("results_recurrent/final_master_experiment_results.json", "w") as f:
         json.dump(master_log, f, indent=4)
 
-    with open("results/final_master_summary_table.csv", mode='w', newline='') as file:
+    with open("results_recurrent/final_master_summary_table.csv", mode='w', newline='') as file:
         writer = csv.writer(file)
         writer.writerow(
             ["Configuration", "Mean Test Acc (%)", "Std Test Acc (%)", "Mean Val Acc (%)", "Std Val Acc (%)",
@@ -260,6 +260,6 @@ def main():
 
 
 if __name__ == "__main__":
-    os.makedirs("results", exist_ok=True)
+    os.makedirs("results_recurrent", exist_ok=True)
     main()
 
